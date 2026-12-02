@@ -33,8 +33,7 @@ data class Battle(
     fun record(event: BattleEvent): Battle {
         val next = copy(log = log + event.narrate())
         return when (event) {
-            is BattleEvent.Knockout -> next.copy(status = BattleStatus.FINISHED, winnerId = event.winner.id)
-            is BattleEvent.Draw -> next.copy(status = BattleStatus.FINISHED)
+            is BattleEvent.Ending -> next.copy(status = BattleStatus.FINISHED, winnerId = event.winner?.id)
             is BattleEvent.Attack -> next // one branch covers the whole nested sealed group
         }
     }

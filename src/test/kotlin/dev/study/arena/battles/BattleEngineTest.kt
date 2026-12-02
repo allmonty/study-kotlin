@@ -11,6 +11,7 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class BattleEngineTest {
@@ -30,7 +31,7 @@ class BattleEngineTest {
     }
 
     @Test
-    fun `every battle ends in a knockout or a draw within the turn limit`() {
+    fun `every battle ends (knockout, flight or draw) within the turn limit`() {
         repeat(500) { seed ->
             val random = Random(seed)
             val events =
@@ -41,7 +42,7 @@ class BattleEngineTest {
                         random,
                     ).toList()
             val last = events.last()
-            assertTrue(last is BattleEvent.Knockout || last is BattleEvent.Draw, "seed $seed ended with $last")
+            assertIs<BattleEvent.Ending>(last, "seed $seed ended with $last")
             assertTrue(events.size <= BattleEngine.MAX_TURNS + 1)
         }
     }
@@ -60,8 +61,8 @@ class BattleEngineTest {
         val grass = monster("Leafy", Element.GRASS)
         val fireWins =
             (0 until 200).count { seed ->
-                val ko = BattleEngine.fight(fire, grass, Random(seed)).last()
-                ko is BattleEvent.Knockout && ko.winner == fire
+                val ending = BattleEngine.fight(fire, grass, Random(seed)).last()
+                (ending as? BattleEvent.Ending)?.winner == fire
             }
         assertTrue(fireWins > 180, "fire won only $fireWins of 200")
     }
@@ -72,5 +73,22 @@ class BattleEngineTest {
         val weak = monster("Weak", stats = Stats(80, 10, 10, 50))
         val ko = assertIs<BattleEvent.Knockout>(BattleEngine.fight(strong, weak, Random(7)).last())
         assertEquals(strong, ko.winner)
+    }
+
+    @Test
+    fun `a badly hurt monster sometimes flees and the other one wins`() {
+        val flees =
+            (0 until 300).mapNotNull { seed ->
+                val random = Random(seed)
+                BattleEngine
+                    .fight(
+                        Monster.spawn(MonsterName("A"), random),
+                        Monster.spawn(MonsterName("B"), random),
+                        random,
+                    ).last()
+                    as? BattleEvent.Flee
+            }
+        assertTrue(flees.isNotEmpty(), "no battle ended in a flight")
+        flees.forEach { assertNotEquals(it.fleer, it.winner) }
     }
 }

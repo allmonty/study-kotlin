@@ -12,6 +12,11 @@ sealed interface BattleEvent {
         val defender: Monster
     }
 
+    /** The last event of every battle. */
+    sealed interface Ending : BattleEvent {
+        val winner: Monster?
+    }
+
     data class Hit(
         override val turn: Int,
         override val attacker: Monster,
@@ -30,13 +35,22 @@ sealed interface BattleEvent {
 
     data class Knockout(
         override val turn: Int,
-        val winner: Monster,
+        override val winner: Monster,
         val loser: Monster,
-    ) : BattleEvent
+    ) : Ending
+
+    /** Not an Attack: nobody swings. The fleeing monster loses. */
+    data class Flee(
+        override val turn: Int,
+        val fleer: Monster,
+        override val winner: Monster,
+    ) : Ending
 
     data class Draw(
         override val turn: Int,
-    ) : BattleEvent
+    ) : Ending {
+        override val winner: Monster? get() = null
+    }
 }
 
 fun BattleEvent.narrate(): String =
@@ -56,6 +70,10 @@ fun BattleEvent.narrate(): String =
 
         is BattleEvent.Knockout -> {
             "Turn $turn: ${loser.name} is knocked out. ${winner.name} wins!"
+        }
+
+        is BattleEvent.Flee -> {
+            "Turn $turn: ${fleer.name} runs away. ${winner.name} wins!"
         }
 
         is BattleEvent.Draw -> {

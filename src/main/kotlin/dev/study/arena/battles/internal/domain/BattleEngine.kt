@@ -9,6 +9,8 @@ object BattleEngine {
     private const val MISS_CHANCE = 0.1
     private const val CRIT_CHANCE = 0.1
     private const val CRIT_MULTIPLIER = 1.5
+    private const val FLEE_CHANCE = 0.2
+    private const val BADLY_HURT = 0.25
 
     /** Lazily yields one event per turn, so a caller can pace (or stop) the fight between turns. */
     fun fight(
@@ -23,6 +25,10 @@ object BattleEngine {
             var target = Fighter(second, second.stats.hp)
 
             for (turn in 1..MAX_TURNS) {
+                if (attacker.badlyHurt && random.nextDouble() < FLEE_CHANCE) {
+                    yield(BattleEvent.Flee(turn, fleer = attacker.monster, winner = target.monster))
+                    return@sequence
+                }
                 val event = strike(turn, attacker, target, random)
                 yield(event)
                 if (event is BattleEvent.Hit) target = target.copy(hp = event.hpLeft)
@@ -55,5 +61,7 @@ object BattleEngine {
     private data class Fighter(
         val monster: Monster,
         val hp: Int,
-    )
+    ) {
+        val badlyHurt get() = hp < monster.stats.hp * BADLY_HURT
+    }
 }
