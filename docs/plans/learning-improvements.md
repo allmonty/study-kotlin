@@ -15,7 +15,7 @@ A senior Clojure/Elixir engineer can run, poke at, and *trust* the project: ther
 - [x] AC6: monster-name validation lives in the domain (`MonsterName` value class), not only the controller.
 - [x] AC7: while a battle is FIGHTING, `GET /battles/{id}` shows the log growing turn by turn.
 - [x] AC8: every factual mismatch listed in both reviews is fixed in walkthrough.md / comparation.md / code comments.
-- [ ] AC9: `arena.http` plays a full battle without copying ids by hand; README has a "Start here" path and the run prerequisites.
+- [x] AC9: `arena.http` plays a full battle without copying ids by hand; README has a "Start here" path and the run prerequisites.
 - [x] AC10: `survival.md` covers Spring, Gradle-for-mix/deps.edn users, and a JVM glossary in ≤150 lines.
 - [x] AC11: walkthrough §12 is a graded ladder: each level has a goal, files, a test that proves it, and a hint.
 
@@ -63,7 +63,7 @@ Each task is one commit, test-first where it changes behaviour, with `scripts/ch
 
   — verify: read-through against the code (AC8)
 - [x] 15. `feat(dev)`: `arena.http`, `bootRun` with `-Dkotlinx.coroutines.debug`, the Postgres port published in compose. — verify: run the file end to end (P3, AC9)
-- [ ] 16. `docs(readme)`: a "Start here" path with time estimates, prerequisites (Node, Docker, the first-build size), `--rerun`, and debugging one role against compose. — verify: read-through (P8, P9, AC9)
+- [x] 16. `docs(readme)`: a "Start here" path with time estimates, prerequisites (Node, Docker, the first-build size), `--rerun`, and debugging one role against compose. — verify: read-through (P8, P9, AC9)
 - [ ] 17. `docs`: `survival.md` (Spring in one page with Elixir analogies, a mix/deps.edn → Gradle table, a JVM glossary), linked from the README and the walkthrough. — verify: ≤150 lines, links resolve (P6, AC10)
 - [ ] 18. `docs(walkthrough)`: "Try it" boxes per section (each experiment run once to confirm it) and short Dart/Python bridges. — verify: every experiment was run (P7, P8)
 - [ ] 19. `docs(walkthrough)`: §12 becomes a graded ladder, with starter tests written in the doc. The levels:

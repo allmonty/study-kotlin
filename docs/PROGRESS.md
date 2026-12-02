@@ -178,3 +178,8 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Decided: no custom log pattern; Spring truncates thread names to 15 chars, and the walkthrough says so.
 - Next: task 16, README start-here and run notes.
 - Blocked: none
+
+## 2026-12-02 — learning-improvements: task 16 README
+- Done: a "Start here" path with time estimates; prerequisites (JDK, Docker, Node), first-build and buildpack notes; arena.http; how to debug one role against compose; FAILED status in the API table; test commands including `--rerun` (checked).
+- Next: task 17, survival.md.
+- Blocked: none
