@@ -136,3 +136,9 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Decided: the timeout gets its own reason because the exception's message differs between real and test dispatchers.
 - Next: task 11, JDBC mapper cleanup.
 - Blocked: none
+
+## 2026-12-02 — learning-improvements: task 11 JDBC mappers
+- Done: a file-private reified `ResultSet.enum<E>()` in each adapter; `getOrNull()` instead of `orElse(null)`; both mappers check platform-type columns with `requireNotNull`. Postgres tests green.
+- Decided: one-line helper copied per adapter rather than a shared module (no cross-module coupling for one line).
+- Next: task 12, Attack sub-interface + when guard.
+- Blocked: none

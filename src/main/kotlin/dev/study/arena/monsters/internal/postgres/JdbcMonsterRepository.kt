@@ -1,6 +1,5 @@
 package dev.study.arena.monsters.internal.postgres
 
-import dev.study.arena.monsters.Element
 import dev.study.arena.monsters.Monster
 import dev.study.arena.monsters.MonsterId
 import dev.study.arena.monsters.MonsterName
@@ -13,6 +12,7 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import java.sql.ResultSet
 import java.util.UUID
+import kotlin.jvm.optionals.getOrNull
 
 @Repository
 @Profile("postgres")
@@ -45,14 +45,19 @@ class JdbcMonsterRepository(
                 .param("id", id.value)
                 .query { rs, _ -> rs.toMonster() }
                 .optional()
-                .orElse(null)
+                .getOrNull()
         }
 }
 
+// The JDK's ResultSet has no nullability annotations, so every getter returns a platform type: check at the edge.
 private fun ResultSet.toMonster() =
     Monster(
-        id = MonsterId(getObject("id", UUID::class.java)),
-        name = MonsterName(getString("name")),
-        element = Element.valueOf(getString("element")),
+        id = MonsterId(requireNotNull(getObject("id", UUID::class.java))),
+        name = MonsterName(requireNotNull(getString("name"))),
+        element = enum("element"),
         stats = Stats(getInt("hp"), getInt("attack"), getInt("defense"), getInt("speed")),
     )
+
+/** `reified`: the type argument survives erasure because the function is inlined at each call site. */
+private inline fun <reified E : Enum<E>> ResultSet.enum(column: String): E =
+    enumValueOf(requireNotNull(getString(column)))

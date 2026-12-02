@@ -3,7 +3,6 @@ package dev.study.arena.battles.internal.postgres
 import dev.study.arena.battles.internal.BattleRepository
 import dev.study.arena.battles.internal.domain.Battle
 import dev.study.arena.battles.internal.domain.BattleId
-import dev.study.arena.battles.internal.domain.BattleStatus
 import dev.study.arena.monsters.MonsterId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -12,6 +11,7 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import java.sql.ResultSet
 import java.util.UUID
+import kotlin.jvm.optionals.getOrNull
 
 @Repository
 @Profile("postgres")
@@ -44,7 +44,7 @@ class JdbcBattleRepository(
                 .param("id", id.value)
                 .query { rs, _ -> rs.toBattle() }
                 .optional()
-                .orElse(null)
+                .getOrNull()
         }
 
     // SKIP LOCKED: concurrent workers each grab a different row instead of waiting on the same one.
@@ -63,18 +63,25 @@ class JdbcBattleRepository(
                     """,
                 ).query { rs, _ -> rs.toBattle() }
                 .optional()
-                .orElse(null)
+                .getOrNull()
         }
 }
 
-private fun ResultSet.uuid(column: String): UUID? = getObject(column, UUID::class.java)
+// The JDK's ResultSet has no nullability annotations, so every getter returns a platform type: check at the edge.
+private fun ResultSet.uuidOrNull(column: String): UUID? = getObject(column, UUID::class.java)
+
+private fun ResultSet.uuid(column: String): UUID = requireNotNull(uuidOrNull(column)) { "$column is null" }
+
+/** `reified`: the type argument survives erasure because the function is inlined at each call site. */
+private inline fun <reified E : Enum<E>> ResultSet.enum(column: String): E =
+    enumValueOf(requireNotNull(getString(column)))
 
 private fun ResultSet.toBattle() =
     Battle(
-        id = BattleId(requireNotNull(uuid("id"))),
-        challengerId = MonsterId(requireNotNull(uuid("challenger_id"))),
-        defenderId = MonsterId(requireNotNull(uuid("defender_id"))),
-        status = BattleStatus.valueOf(getString("status")),
+        id = BattleId(uuid("id")),
+        challengerId = MonsterId(uuid("challenger_id")),
+        defenderId = MonsterId(uuid("defender_id")),
+        status = enum("status"),
         log = (getArray("log").array as Array<*>).map { it as String },
-        winnerId = uuid("winner_id")?.let(::MonsterId),
+        winnerId = uuidOrNull("winner_id")?.let(::MonsterId),
     )
