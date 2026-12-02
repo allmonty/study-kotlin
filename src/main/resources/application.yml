@@ -1,0 +1,11 @@
+spring:
+  application:
+    name: battle-arena
+  threads:
+    virtual:
+      enabled: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

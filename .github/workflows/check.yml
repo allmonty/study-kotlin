@@ -1,6 +1,5 @@
 # Runs the project's quality gate on every push and pull request: the same
-# scripts/check.sh the agent must pass locally. Add the setup step for your
-# stack (bootstrap-project does this), e.g. actions/setup-node or setup-python.
+# scripts/check.sh the agent must pass locally.
 name: check
 
 on:
@@ -15,6 +14,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      # Stack setup goes here.
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
       - name: Quality gate
         run: scripts/check.sh

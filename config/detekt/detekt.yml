@@ -1,0 +1,6 @@
+# Only overrides of detekt's defaults. Complexity limits are the sensor agents need most.
+complexity:
+  CyclomaticComplexMethod:
+    allowedComplexity: 10
+  LongMethod:
+    allowedLines: 40

@@ -15,3 +15,9 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Decided: Spring Boot 4.2 + Modulith 2.2, Kotlin 2.5, hexagonal modules, roles as profiles (ADR 0001).
 - Next: task 2, Gradle skeleton and check.sh.
 - Blocked: none
+
+## 2026-12-02 — battle-arena: task 2 gradle skeleton
+- Done: Gradle 9.4 wrapper, version catalog, Spring Boot 4.2 app, context test, check.sh (spotless/ktlint, detekt, warnings-as-errors, tests, jscpd), CI setup steps, .tool-versions (asdf kotlin 2.5.0).
+- Decided: detekt 2.0.0-alpha.7 (1.23 doesn't support Kotlin 2.5); its classpath is pinned to Kotlin 2.4.10 as detekt docs advise.
+- Next: task 3, battle engine.
+- Blocked: none

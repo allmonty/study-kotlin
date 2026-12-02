@@ -25,7 +25,7 @@ See ADR 0001. Packages: `dev.study.arena.{monsters,battles}`, each with `interna
 
 ## Tasks
 - [x] 1. Bootstrap harness, ADR, plan — verify: files exist
-- [ ] 2. Gradle + Spring Boot skeleton, check.sh — verify: `scripts/check.sh`
+- [x] 2. Gradle + Spring Boot skeleton, check.sh — verify: `scripts/check.sh`
 - [ ] 3. Pure battle engine — verify: unit tests
 - [ ] 4. Monsters API + memory adapter — verify: API test
 - [ ] 5. Battles API + memory adapter — verify: API test
