@@ -4,6 +4,7 @@ import dev.study.arena.battles.internal.BattleRepository
 import dev.study.arena.battles.internal.domain.Battle
 import dev.study.arena.battles.internal.domain.BattleEngine
 import dev.study.arena.monsters.Monsters
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -12,6 +13,9 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -70,28 +74,62 @@ class BattleWorker(
     /** Launches the fighters as children of [scope]. Tests pass `runTest`'s `backgroundScope` to control time. */
     fun launchIn(scope: CoroutineScope): Job =
         scope.launch {
-            // supervisorScope: a failing fighter does not cancel the others (a plain launch parent would).
+            // supervisorScope: a failing child does not cancel its siblings (a plain launch parent would).
             supervisorScope {
-                repeat(properties.concurrency) { n -> launch(CoroutineName("fighter-$n")) { fightLoop() } }
+                // Rendezvous channel (no buffer): send() waits until a fighter is free, so the poller
+                // only claims a battle when someone can fight it right now. That is back-pressure.
+                val queue = Channel<Battle>()
+                launch(CoroutineName("poller")) { pollLoop(queue) }
+                repeat(properties.concurrency) { n -> launch(CoroutineName("fighter-$n")) { fighterLoop(queue) } }
             }
         }
 
-    // Catching Exception also catches CancellationException. ensureActive() rethrows when *we* are being
-    // cancelled, so shutdown still works, while any other failure (e.g. the database is down) is retried.
-    @Suppress("TooGenericExceptionCaught") // nothing restarts a coroutine, so no single step may end the loop
-    private suspend fun fightLoop() {
+    /** The only coroutine that touches the queue table: one claim per poll interval when idle, not one per fighter. */
+    private suspend fun pollLoop(queue: SendChannel<Battle>) {
         val pollInterval = properties.pollInterval.toKotlinDuration()
         while (currentCoroutineContext().isActive) {
-            try {
-                val battle = battles.claimNext()
-                if (battle == null) delay(pollInterval) else fightSafely(battle)
-            } catch (e: Exception) {
-                currentCoroutineContext().ensureActive()
-                log.warn("worker step failed; retrying after the poll interval", e)
+            val battle = guarded("claiming a battle") { battles.claimNext() }
+            if (battle == null) {
                 delay(pollInterval)
+                continue
             }
+            handOver(queue, battle)
         }
     }
+
+    private suspend fun handOver(
+        queue: SendChannel<Battle>,
+        battle: Battle,
+    ) {
+        try {
+            queue.send(battle)
+        } catch (e: CancellationException) {
+            // Stopped while waiting for a free fighter: the battle is already claimed, so give it back.
+            withContext(NonCancellable) { battles.save(battle.requeue()) }
+            throw e
+        }
+    }
+
+    /** `for (x in channel)` receives until the channel is closed or the coroutine is cancelled. */
+    private suspend fun fighterLoop(queue: ReceiveChannel<Battle>) {
+        for (battle in queue) guarded("fighting battle ${battle.id}") { fightSafely(battle) }
+    }
+
+    // Catching Exception also catches CancellationException. ensureActive() rethrows when *we* are being
+    // cancelled, so shutdown still works, while any other failure (e.g. the database is down) is logged.
+    // `inline`: the lambda is pasted into the caller, so it may call suspend functions.
+    @Suppress("TooGenericExceptionCaught") // nothing restarts a coroutine, so no single step may end a loop
+    private suspend inline fun <T> guarded(
+        what: String,
+        block: () -> T,
+    ): T? =
+        try {
+            block()
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            log.warn("{} failed", what, e)
+            null
+        }
 
     private val maxBattleDuration = properties.maxBattleDuration.toKotlinDuration()
 

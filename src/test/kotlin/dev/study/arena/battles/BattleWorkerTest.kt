@@ -70,6 +70,14 @@ class BattleWorkerTest {
         }
     }
 
+    private class CountingClaims(
+        private val real: BattleRepository,
+    ) : BattleRepository by real {
+        var claims = 0
+
+        override suspend fun claimNext(): Battle? = real.claimNext().also { claims++ }
+    }
+
     private suspend fun queueBattle(): Pair<Battle, Int> {
         val (a, b) = Monster.spawn(MonsterName("Ember"), Random(1)) to Monster.spawn(MonsterName("Tide"), Random(2))
         monsterRepository.save(a)
@@ -145,6 +153,32 @@ class BattleWorkerTest {
                     .last(),
                 "it ran longer than 300ms",
             )
+        }
+
+    @Test
+    fun `an idle worker polls once per interval, however many fighters it has`() =
+        runTest {
+            val counting = CountingClaims(battles)
+            worker(counting, properties.copy(concurrency = 4)).launchIn(backgroundScope)
+
+            testScheduler.advanceTimeBy((10 * POLL_MS).milliseconds)
+            testScheduler.runCurrent()
+
+            assertEquals(11, counting.claims) // at 0, 500, ..., 5000 ms
+        }
+
+    @Test
+    fun `stopping while a claimed battle waits for a fighter hands it back too`() =
+        runTest {
+            val (first, _) = queueBattle()
+            val (waiting, _) = queueBattle()
+            val fighters = worker(SuspendingSaves(battles)).launchIn(backgroundScope) // one fighter
+            assertEquals(BattleStatus.FIGHTING, statusAfter(first, TURN_MS))
+            assertEquals(BattleStatus.FIGHTING, battles.find(waiting.id)?.status) // claimed, parked in send()
+
+            fighters.cancelAndJoin()
+
+            assertEquals(BattleStatus.QUEUED, battles.find(waiting.id)?.status)
         }
 
     @Test
