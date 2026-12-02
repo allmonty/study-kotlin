@@ -183,3 +183,8 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Done: a "Start here" path with time estimates; prerequisites (JDK, Docker, Node), first-build and buildpack notes; arena.http; how to debug one role against compose; FAILED status in the API table; test commands including `--rerun` (checked).
 - Next: task 17, survival.md.
 - Blocked: none
+
+## 2026-12-02 — learning-improvements: task 17 survival.md
+- Done: survival.md (70 lines): Spring concepts with Elixir/Clojure analogies, a mix/deps.edn → Gradle table, a JVM glossary, IntelliJ in five minutes. Linked from README, walkthrough and AGENTS. Commands checked (`--tests` wildcard, bootJar names, `asdf set -u`).
+- Next: task 18, Try-it boxes and Dart/Python bridges.
+- Blocked: none

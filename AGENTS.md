@@ -14,7 +14,7 @@ A map, not a manual. Only what an agent can't work out from the code. Add a line
 ## Where things are
 - Rules: `.claude/rules/` (testing, architecture, security, code-quality, stack-practices, planning-memory, commits). Read the relevant one before that kind of work.
 - Memory: `docs/ROADMAP.md`, `docs/PROGRESS.md`, `docs/plans/`, `docs/adr/`.
-- Learning docs: `walkthrough.md`, `comparation.md` (keep them in sync when code they quote changes).
+- Learning docs: `walkthrough.md`, `comparation.md`, `survival.md`, `arena.http` (keep them in sync when code they quote changes).
 
 ## Workflow
 1. Start: read `git log --oneline -15`, the last entries of `docs/PROGRESS.md`, and the active plan; run the check.

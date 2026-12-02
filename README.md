@@ -26,7 +26,7 @@ Create monsters, queue battles between them, and let background workers fight th
 A suggested path for an experienced developer new to Kotlin, about 4 hours in total:
 
 1. **Run it and play a battle** (15 min): [Run it](#run-it) below, then step through [`arena.http`](arena.http).
-2. **Get the mental model** (15 min): the first two sections of [comparation.md](comparation.md), the one-paragraph model and the comparison table.
+2. **Get the mental model** (30 min): the first two sections of [comparation.md](comparation.md), the one-paragraph model and the comparison table, then skim [survival.md](survival.md) for the Spring and Gradle words you'll meet.
 3. **The language** (1 h): [walkthrough.md](walkthrough.md) §2–§7 with the code open.
 4. **Coroutines and Java interop** (1 h): walkthrough §8–§11. Read `BattleWorkerTest` alongside them.
 5. **The architecture** (30 min): walkthrough §1 and [ADR 0001](docs/adr/0001-modular-monolith-with-roles.md), then `docker compose up` to see the roles scale.
@@ -85,6 +85,7 @@ docker compose exec postgres psql -U arena arena   # look at the battles table
 
 - **[walkthrough.md](walkthrough.md)**: a file-by-file tour of the Kotlin features that matter (value classes, sealed types, null safety, extension functions, coroutines, Flow, Java interop, DSLs).
 - **[comparation.md](comparation.md)**: Kotlin vs Clojure vs Elixir, why companies choose Kotlin, and best practices.
+- **[survival.md](survival.md)**: just enough Spring, Gradle and JVM to work with the code: Spring mapped to supervision trees, a mix/deps.edn → Gradle table, a JVM glossary and IntelliJ setup.
 - **[ADR 0001](docs/adr/0001-modular-monolith-with-roles.md)**: why this architecture.
 
 ## Development

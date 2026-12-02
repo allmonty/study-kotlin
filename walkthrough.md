@@ -2,7 +2,7 @@
 
 A guided reading of this repo for someone who already knows Clojure and Elixir. It skips syntax basics and stops where Kotlin does something you wouldn't expect from those languages, or from Java.
 
-Read it with the code open. Each section names a file, the Kotlin ideas it shows, and why they matter in a real codebase.
+Read it with the code open. Each section names a file, the Kotlin ideas it shows, and why they matter in a real codebase. New to Spring, Gradle or JVM terms (bean, profile, BOM, boxing, erasure)? Keep [survival.md](survival.md) open alongside.
 
 ---
 
