@@ -28,7 +28,7 @@ See ADR 0001. Packages: `dev.study.arena.{monsters,battles}`, each with `interna
 - [x] 2. Gradle + Spring Boot skeleton, check.sh — verify: `scripts/check.sh`
 - [x] 3. Pure battle engine — verify: unit tests
 - [x] 4. Monsters API + memory adapter — verify: API test
-- [ ] 5. Battles API + memory adapter — verify: API test
+- [x] 5. Battles API + memory adapter — verify: API test
 - [ ] 6. Coroutine battle worker — verify: test queued battle reaches FINISHED
 - [ ] 7. Module + hexagonal boundary tests — verify: ModularityTest, HexagonalTest
 - [ ] 8. Postgres adapters + memory guard — verify: Testcontainers, 2 workers × 20 battles

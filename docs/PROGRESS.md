@@ -32,3 +32,9 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Decided: default profiles `api,worker` so a bare run plays both roles; ports are `suspend` so adapters can be non-blocking; ktlint/detekt line length aligned at 120 via .editorconfig.
 - Next: task 5, battles API.
 - Blocked: none
+
+## 2026-12-02 — battle-arena: task 5 battles API
+- Done: immutable `Battle` aggregate, `BattleRepository` port + memory adapter, `BattleService` returning a sealed `QueueResult`, `BattleController` (202 + Location); API tests.
+- Decided: expected failures are sealed result values, exceptions only at the HTTP edge. jscpd ignores import lines (separate commit).
+- Next: task 6, coroutine worker.
+- Blocked: none

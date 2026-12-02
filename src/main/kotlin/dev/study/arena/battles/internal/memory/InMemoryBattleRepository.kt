@@ -1,0 +1,20 @@
+package dev.study.arena.battles.internal.memory
+
+import dev.study.arena.battles.internal.BattleRepository
+import dev.study.arena.battles.internal.domain.Battle
+import dev.study.arena.battles.internal.domain.BattleId
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.stereotype.Repository
+import java.util.concurrent.ConcurrentHashMap
+
+@Repository
+@ConditionalOnProperty("app.storage", havingValue = "memory")
+class InMemoryBattleRepository : BattleRepository {
+    private val battles = ConcurrentHashMap<BattleId, Battle>()
+
+    override suspend fun save(battle: Battle) {
+        battles[battle.id] = battle
+    }
+
+    override suspend fun find(id: BattleId): Battle? = battles[id]
+}
