@@ -1,6 +1,6 @@
 # Plan: Monster Battle Arena
 
-Status: approved
+Status: done
 Roadmap: Battle Arena MVP
 
 ## Goal
@@ -15,7 +15,7 @@ Players create monsters and queue battles over HTTP; workers fight the battles i
 - [x] AC6: with Postgres, two workers never fight the same battle.
 - [x] AC7: module and hexagonal boundaries are enforced by tests.
 - [x] AC8: `docker compose up` runs postgres + api + worker from the same image.
-- [ ] AC9: `walkthrough.md` and `comparation.md` exist.
+- [x] AC9: `walkthrough.md` and `comparation.md` exist.
 
 ## Out of scope
 - Auth, Kafka, JPA, Kubernetes manifests, Gradle subprojects per module.
@@ -34,7 +34,7 @@ See ADR 0001. Packages: `dev.study.arena.{monsters,battles}`, each with `interna
 - [x] 8. Postgres adapters + memory guard — verify: Testcontainers, 2 workers × 20 battles
 - [x] 9. Deploy roles (image + compose) — verify: `docker compose up` + curl
 - [x] 10. walkthrough.md — verify: read-through
-- [ ] 11. comparation.md — verify: read-through
+- [x] 11. comparation.md — verify: read-through
 
 ## Test plan
 Unit: engine. API (MockMvc, memory): monsters, battles, worker. Integration (Testcontainers): Postgres adapters, concurrent claims. Structural: Modulith + ArchUnit.

@@ -72,3 +72,8 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Done: walkthrough.md, file by file: roles/modules/hexagon, value classes, sealed types + exhaustive when, extension functions, sequence/Flow, scope functions, null safety and platform types, errors as values, inline lambdas, coroutines (structured concurrency, cancellation, dispatchers, Mutex), Spring+Kotlin (all-open, suspend controllers), DSLs; exercises.
 - Next: task 11, comparation.md.
 - Blocked: none
+
+## 2026-12-02 — battle-arena: task 11 comparation.md
+- Done: comparation.md (Kotlin vs Clojure vs Elixir table, same-idea-three-ways, scaling the monolith per ecosystem, habits, why companies pick Kotlin, best practices). Plan complete; all ACs ticked.
+- Next: exercises in walkthrough.md §12; ROADMAP debt (battle lease).
+- Blocked: none
