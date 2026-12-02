@@ -49,7 +49,9 @@ class BattleApiTest(
     @Test
     fun `rejects a monster fighting itself`() {
         val ember = saved("Ember").id
-        assertThat(queue(ember, ember)).hasStatus(HttpStatus.BAD_REQUEST)
+        val result = queue(ember, ember)
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST)
+        assertThat(result).bodyJson().extractingPath("$.detail").isEqualTo("a monster cannot fight itself")
     }
 
     @Test

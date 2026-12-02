@@ -8,6 +8,9 @@ spring:
   threads:
     virtual:
       enabled: true
+  mvc:
+    problemdetails:
+      enabled: true # RFC 9457 error bodies; a ResponseStatusException's reason becomes "detail"
 app:
   arena:
     concurrency: 4

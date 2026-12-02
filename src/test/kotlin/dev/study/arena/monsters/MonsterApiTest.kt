@@ -40,7 +40,9 @@ class MonsterApiTest(
 
     @Test
     fun `rejects a blank name`() {
-        assertThat(create("""{"name":"  "}""")).hasStatus(HttpStatus.BAD_REQUEST)
+        val result = create("""{"name":"  "}""")
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST)
+        assertThat(result).bodyJson().extractingPath("$.detail").isEqualTo("name must be 1-30 characters")
     }
 
     @Test

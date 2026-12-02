@@ -51,7 +51,7 @@ docker compose up --scale worker=4  # scale only the battle simulation
 |---|---|---|
 | `POST` | `/monsters` `{name}` | 201, a monster with random stats and an element (FIRE / WATER / GRASS) |
 | `GET` | `/monsters/{id}` | 200 or 404 |
-| `POST` | `/battles` `{challengerId, defenderId}` | 202 QUEUED, or 400 for unknown or identical monsters |
+| `POST` | `/battles` `{challengerId, defenderId}` | 202 QUEUED, or 400 for unknown or identical monsters (RFC 9457 problem detail with the reason) |
 | `GET` | `/battles/{id}` | status (QUEUED / FIGHTING / FINISHED), log, winner |
 | `GET` | `/actuator/health` | health of any role |
 

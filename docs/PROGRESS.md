@@ -104,3 +104,8 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Decided: no retry count; a failed battle needs a human. The status column is plain text, so no migration.
 - Next: task 5, problem details.
 - Blocked: none
+
+## 2026-12-02 — learning-improvements: task 5 problem details
+- Done: `spring.mvc.problemdetails.enabled: true`; API tests assert `$.detail` (failed before: Boot 4.2 drops the reason by default).
+- Next: task 6, MonsterName value class.
+- Blocked: none

@@ -11,7 +11,7 @@ A senior Clojure/Elixir engineer can run, poke at, and *trust* the project: ther
 - [x] AC2: stopping a worker mid-battle puts the battle back to QUEUED; the worker can be started again after stop (test).
 - [x] AC3: a battle that throws ends as FAILED instead of staying FIGHTING (test).
 - [x] AC4: the worker is unit-tested with `runTest` and virtual time: no real sleeps, fixed seed, no Spring context.
-- [ ] AC5: 400/404 responses carry the reason as RFC 9457 `detail` (test).
+- [x] AC5: 400/404 responses carry the reason as RFC 9457 `detail` (test).
 - [ ] AC6: monster-name validation lives in the domain (`MonsterName` value class), not only the controller.
 - [ ] AC7: while a battle is FIGHTING, `GET /battles/{id}` shows the log growing turn by turn.
 - [ ] AC8: every factual mismatch listed in both reviews is fixed in walkthrough.md / comparation.md / code comments.
@@ -34,7 +34,7 @@ Each task is one commit, test-first where it changes behaviour, with `scripts/ch
 - [x] 2. `fix(worker)`: claim failures back off, using the `catch (e: Exception) { ensureActive() }` idiom (replaces the double catch). — verify: a fake repo whose first claim throws (M1, N9, AC1)
 - [x] 3. `fix(worker)`: requeue the in-flight battle under `withContext(NonCancellable)` on stop; create the scope in `start()` so the worker can restart. — verify: `advanceTimeBy` mid-battle, stop, then QUEUED; then start/stop/start (M2, S2, AC2)
 - [x] 4. `fix(worker)`: a battle that fails becomes FAILED. — verify: unit test (S3, AC3)
-- [ ] 5. `fix(api)`: enable problem details; assert `$.detail`. — verify: API tests (S1, AC5)
+- [x] 5. `fix(api)`: enable problem details; assert `$.detail`. — verify: API tests (S1, AC5)
 - [ ] 6. `refactor(monsters)`: `MonsterName` value class with validation; the controller maps to 400. — verify: domain + API tests (S9, AC6)
 - [ ] 7. `fix`: StorageGuard requires both roles (`api && worker`). — verify: guard test for the memory-only profile (N4)
 - [ ] 8. `build`: drop `-Xjsr305` (JSpecify is strict by default); move starters and pins into the version catalog; `testLogging` with the full exception format. — verify: check green (M3, N10, P2)
