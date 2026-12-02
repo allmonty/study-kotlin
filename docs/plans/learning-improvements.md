@@ -36,7 +36,7 @@ Each task is one commit, test-first where it changes behaviour, with `scripts/ch
 - [x] 4. `fix(worker)`: a battle that fails becomes FAILED. — verify: unit test (S3, AC3)
 - [x] 5. `fix(api)`: enable problem details; assert `$.detail`. — verify: API tests (S1, AC5)
 - [x] 6. `refactor(monsters)`: `MonsterName` value class with validation; the controller maps to 400. — verify: domain + API tests (S9, AC6)
-- [ ] 7. `fix`: StorageGuard requires both roles (`api && worker`). — verify: guard test for the memory-only profile (N4)
+- [x] 7. `fix`: StorageGuard requires both roles (`api && worker`). — verify: guard test for the memory-only profile (N4)
 - [ ] 8. `build`: drop `-Xjsr305` (JSpecify is strict by default); move starters and pins into the version catalog; `testLogging` with the full exception format. — verify: check green (M3, N10, P2)
 
 **B. Kotlin features where they fit naturally**

@@ -114,3 +114,8 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Done: `MonsterName` value class (validated in `init`, `parse` for untrusted input); used by `Monster`, the service, the controller (→ 400) and the JDBC mapper; `MonsterNameTest`; walkthrough §7 updated.
 - Next: task 7, StorageGuard requires both roles.
 - Blocked: none
+
+## 2026-12-02 — learning-improvements: task 7 storage guard
+- Done: `check(api && worker)`; the guard test is parameterized over api-only, worker-only and no-role (the no-role case failed first).
+- Next: task 8, build cleanup.
+- Blocked: none
