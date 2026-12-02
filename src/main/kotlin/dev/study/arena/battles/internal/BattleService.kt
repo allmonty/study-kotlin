@@ -4,6 +4,9 @@ import dev.study.arena.battles.internal.domain.Battle
 import dev.study.arena.battles.internal.domain.BattleId
 import dev.study.arena.monsters.MonsterId
 import dev.study.arena.monsters.Monsters
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import org.springframework.stereotype.Service
 
 /** Expected failures are values, not exceptions: callers must handle every case. */
@@ -29,11 +32,24 @@ class BattleService(
         defenderId: MonsterId,
     ): QueueResult {
         if (challengerId == defenderId) return QueueResult.SameMonster
-        val missing = listOf(challengerId, defenderId).firstOrNull { monsters.find(it) == null }
-
-        return missing?.let(QueueResult::UnknownMonster)
-            ?: Battle.queue(challengerId, defenderId).also { battles.save(it) }.let(QueueResult::Queued)
+        // `when` with a subject binding: `missing` is scoped to this expression only.
+        return when (val missing = firstMissing(listOf(challengerId, defenderId))) {
+            null -> QueueResult.Queued(Battle.queue(challengerId, defenderId).also { battles.save(it) })
+            else -> QueueResult.UnknownMonster(missing)
+        }
     }
+
+    /**
+     * Looks every id up concurrently. `coroutineScope` returns only when all `async` children finish,
+     * and if one lookup fails it cancels the others and rethrows: structured fan-out.
+     */
+    private suspend fun firstMissing(ids: List<MonsterId>): MonsterId? =
+        coroutineScope {
+            ids
+                .map { id -> async { id.takeIf { monsters.find(it) == null } } }
+                .awaitAll()
+                .firstNotNullOfOrNull { it }
+        }
 
     suspend fun find(id: BattleId): Battle? = battles.find(id)
 }

@@ -40,7 +40,7 @@ Each task is one commit, test-first where it changes behaviour, with `scripts/ch
 - [x] 8. `build`: drop `-Xjsr305` (JSpecify is strict by default); move starters and pins into the version catalog; `testLogging` with the full exception format. — verify: check green (M3, N10, P2)
 
 **B. Kotlin features where they fit naturally**
-- [ ] 9. `refactor(battles)`: `coroutineScope { async }` for the two monster lookups; plain statements instead of the `?.let ?: also.let` chain. — verify: API tests (G3, N1)
+- [x] 9. `refactor(battles)`: `coroutineScope { async }` for the two monster lookups; plain statements instead of the `?.let ?: also.let` chain. — verify: API tests (G3, N1)
 - [ ] 10. `feat(worker)`: `withTimeout(maxBattleDuration)` per battle (`kotlin.time.Duration` in `ArenaProperties`). — verify: runTest with a slow fake (G4)
 - [ ] 11. `refactor(adapters)`: a reified `ResultSet.enum<E>()`, `getOrNull()`, and consistent `requireNotNull` in both mappers. — verify: Postgres tests (G5, N2, N3)
 - [ ] 12. `refactor(battles)`: an `Attack` sealed sub-interface (Hit/Miss) and a `when` guard condition for critical hits in `narrate`. — verify: engine tests (G6, N8)

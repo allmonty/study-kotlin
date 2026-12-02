@@ -124,3 +124,9 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Done: dropped `-Xjsr305=strict` (JSpecify is enforced by default since Kotlin 2.1, which Spring 7 uses); `extraWarnings = true`; every dependency and the detekt Kotlin pin moved into the version catalog; `testLogging` prints full failures. Docs corrected. 33 tests green.
 - Next: task 9, coroutineScope/async lookups.
 - Blocked: none
+
+## 2026-12-02 — learning-improvements: task 9 concurrent lookups
+- Done: `BattleService.firstMissing` uses `coroutineScope { async }` + `awaitAll`; `queue` uses `when (val missing = ...)` instead of the scope-function chain. `BattleServiceTest` proves concurrency on the virtual clock (100 ms, was 200 ms).
+- Decided: `List` instead of `vararg` (a value-class vararg doesn't compile); `@OptIn` for the experimental `currentTime`.
+- Next: task 10, withTimeout per battle.
+- Blocked: none

@@ -171,16 +171,25 @@ sealed interface QueueResult {
 
 suspend fun queue(challengerId: MonsterId, defenderId: MonsterId): QueueResult {
     if (challengerId == defenderId) return QueueResult.SameMonster
-    val missing = listOf(challengerId, defenderId).firstOrNull { monsters.find(it) == null }
-    return missing?.let(QueueResult::UnknownMonster)
-        ?: Battle.queue(challengerId, defenderId).also { battles.save(it) }.let(QueueResult::Queued)
+    return when (val missing = firstMissing(listOf(challengerId, defenderId))) {
+        null -> QueueResult.Queued(Battle.queue(challengerId, defenderId).also { battles.save(it) })
+        else -> QueueResult.UnknownMonster(missing)
+    }
+}
+
+private suspend fun firstMissing(ids: List<MonsterId>): MonsterId? = coroutineScope {
+    ids.map { id -> async { id.takeIf { monsters.find(it) == null } } }
+        .awaitAll()
+        .firstNotNullOfOrNull { it }
 }
 ```
 
 - Kotlin has **no checked exceptions**. Expected failures are best modelled as a **sealed result**, the typed version of Elixir's `{:ok, x} | {:error, reason}`. The controller *must* map every case (`when` is exhaustive). Exceptions are for bugs and infrastructure failures. (Arrow's `Either` and Kotlin's `Result<T>` also exist; a small sealed type per use case is the most common choice.)
 - **`data object`** is a singleton with a readable `toString`, for cases that carry no data.
-- **`monsters.find(it)` is a `suspend` call inside a lambda.** That only works because `firstOrNull` is an **`inline` function**. Its lambda is pasted into the caller at compile time, so it runs inside `queue`'s coroutine. The same mechanism allows non-local `return` from inside `forEach`. Most collection operators in the stdlib are `inline`, which is also why they don't allocate lambda objects.
-- **`QueueResult::Queued`** is a constructor reference used as a function.
+- **`when (val missing = ...)`** binds a value scoped to the `when`. In the `else` branch the compiler knows `missing` isn't null (a smart cast).
+- **Structured fan-out: `coroutineScope { async {} }`.** Each lookup runs in its own `async`, and `awaitAll()` collects them, so two 100 ms lookups take 100 ms (`BattleServiceTest` checks it on the virtual clock). `coroutineScope` doesn't return until every child is done, and if one lookup throws it cancels the other and rethrows: no leaked work. It's `Task.async_stream` with cleanup built in.
+- **Suspend calls inside lambdas.** `monsters.find(it)` is called inside `takeIf { }`. That's allowed because `takeIf` is an **`inline` function**: its lambda is pasted into the caller at compile time, so it runs inside the coroutine. The same mechanism allows non-local `return` from inside `forEach`. Most `Iterable` operators in the stdlib are `inline`, which is also why they don't allocate lambda objects. (`async { }` is different: its lambda is itself a `suspend` lambda.)
+- **No `vararg` of a value class.** `firstMissing(vararg ids: MonsterId)` doesn't compile ("prohibited vararg parameter type"), hence the `List`.
 - **`monsters: Monsters`**: `battles` depends on the *public interface* of the `monsters` module, never on `MonsterRepository`. Spring injects `MonsterService`, which implements it. This is the only coupling between the modules.
 
 ---
