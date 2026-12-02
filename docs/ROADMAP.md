@@ -5,7 +5,7 @@ Status: `planned` | `in progress` | `done` | `dropped`. Each milestone links its
 | Milestone | Status | Plan |
 |---|---|---|
 | Battle Arena MVP | done | [docs/plans/battle-arena.md](plans/battle-arena.md) |
-| Exercise solutions | in progress | [docs/plans/exercise-solutions.md](plans/exercise-solutions.md) |
+| Exercise solutions | done | [docs/plans/exercise-solutions.md](plans/exercise-solutions.md) |
 | Learning improvements | done | [docs/plans/learning-improvements.md](plans/learning-improvements.md) |
 
 ## Debt

@@ -214,3 +214,9 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
   Each has a goal, files, a proof, a hint and what it teaches. Plan complete; all ACs ticked.
 - Next: exercise solutions as branches, if wanted (open question in the plan).
 - Blocked: none
+
+## 2026-12-02 — exercise-solutions: levels 1–8 + §12 corrections
+- Done: reference solutions on `solution/01-earth` … `solution/08-sealed-state`, each one commit, test-first, gate green, pushed. §12 hints corrected from what solving them showed; every level names its branch; the JUnit `Unit?` skip trap added to §11.
+- Decided: no capstone solution (see the plan's Notes); its hint now lists the real blockers.
+- Next: none planned. Possible: pin jscpd in check.sh (an npm resolution blip failed one CI run).
+- Blocked: none

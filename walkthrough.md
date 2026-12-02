@@ -412,6 +412,7 @@ override suspend fun claimNext(): Battle? = withContext(Dispatchers.IO) {
   - `kotlin.test`'s `assertIs<Knockout>(x)` does two things. It *returns* `x` typed as `Knockout`, because it is `inline` with a **reified** type parameter. And through a compiler **contract** (`returns() implies (value is T)`), the *original variable* is smart-cast after the call too.
   - `List(10) { ... }` builds a list from an index lambda, and `buildList { while (true) add(next() ?: break) }` shows `break` as an expression inside elvis.
   - `runBlocking` bridges JUnit's blocking world into coroutines. Use it only at the top (tests, `main`), never inside suspending code.
+  - **Trap:** with an expression body, `fun test() = runBlocking { ... }` returns whatever the last expression is. If that's `Unit?` (say `x?.let { assertEquals(...) }`), the method returns `Object`, and **JUnit silently skips it**: no failure, no warning. Write `runBlocking<Unit> { }` or use a block body. The solution branches hit this once. The tell is a test count lower than the number of `@Test`s.
 - **`build.gradle.kts`** is Kotlin too. Inside `spotless { }`, `this` is the Spotless extension, so its methods are called bare. That's the idea of **lambdas with receivers**, the same as `sequence { yield() }` and `buildList { add() }`, and it's how Kotlin DSLs (Ktor routing, kotlinx.html) are built. (Gradle gets there slightly differently: its blocks take a Java `Action<T>`, which Gradle's *SAM-with-receiver* compiler plugin turns into a receiver; Compose also relies on a compiler plugin.) Kotlin has no macros. DSLs come from typed lambdas, so the IDE autocompletes them.
 - **The gate (`scripts/check.sh`)**: ktlint formatting, detekt (complexity, magic numbers, return count…), compiler warnings as errors, tests, and jscpd duplication. A detekt finding is a design hint more often than a nuisance.
 
@@ -419,7 +420,7 @@ override suspend fun claimNext(): Battle? = withContext(Dispatchers.IO) {
 
 ## 12. Exercise ladder
 
-Each level has a **goal**, the **files** to touch, a **proof** (the test you write first and watch fail), a **hint**, and what it **teaches**. The levels get harder, so do them in order. Work on a branch; `scripts/check.sh` green is your finish line. No solutions are published: the tests are the judge.
+Each level has a **goal**, the **files** to touch, a **proof** (the test you write first and watch fail), a **hint**, and what it **teaches**. The levels get harder, so do them in order. Work on a branch; `scripts/check.sh` green is your finish line. Reference solutions for levels 1–8 live on the `solution/NN-*` branches (e.g. `git diff main origin/solution/03-lease`). Each is one commit whose message explains the design, and each passes the gate. Try the level first.
 
 ### Level 1: a fourth element (30 min)
 - **Goal:** add `EARTH` and keep the game fair: every element beats exactly one other and is beaten by exactly one other.
@@ -433,27 +434,36 @@ Each level has a **goal**, the **files** to touch, a **proof** (the test you wri
   ```
 - **Hint:** the compiler flags `beats`, because its `when (this)` has no `else`. It can't flag `multiplierAgainst`, which has one. The fix is a single cycle through all four elements.
 - **Teaches:** what exhaustiveness checks catch (shapes) and what only tests catch (rules).
+- **Solution:** `solution/01-earth`.
 
 ### Level 2: monsters can flee (1 h)
-- **Goal:** with a 5% chance per turn, instead of attacking, the attacker flees. The battle ends and the other monster wins.
+- **Goal:** a badly hurt monster (below 25% of its max HP) flees instead of attacking, with a 20% chance per turn. The battle ends and the other monster wins. (A flat chance on every turn would make fire flee from grass and break `element advantage wins most battles`; the existing tests are the spec.)
 - **Files:** `battles/internal/domain/BattleEvent.kt`, `BattleEngine.kt`, `Battle.kt`, `BattleEngineTest.kt`.
 - **Proof:** an engine test over a few hundred seeds: some battles end with `Flee`, and in each one the winner is the monster that didn't flee.
-- **Hint:** add `data class Flee(...) : BattleEvent` and let the compiler list every `when` to update. Decide whether `Flee` is an `Attack`. In `strike`, roll the flee chance before the miss chance.
+- **Hint:** add `data class Flee(...) : BattleEvent` and let the compiler list every `when` to update (it may report them one file at a time). `Flee` isn't an `Attack`: nobody swings. Two existing engine tests assume battles end only in a knockout or a draw. That assumption is exactly what this level changes, so group `Knockout`, `Flee` and `Draw` under a sealed `Ending` with a `winner: Monster?`, and let those tests ask for any `Ending`.
+- **Solution:** `solution/02-flee`.
 - **Teaches:** growing a sealed hierarchy; keeping the engine pure and deterministic.
 
 ### Level 3: the lease (2 h, Docker)
 - **Goal:** pay off the ROADMAP debt. A battle whose worker *crashed* (no clean stop) stays `FIGHTING` forever. After `app.arena.lease` (e.g. `5m`), another worker may claim it again.
-- **Files:** a new `db/migration/V2__battle_lease.sql` (`claimed_at timestamptz`), `JdbcBattleRepository.claimNext`, `InMemoryBattleRepository.claimNext` (it needs a clock), `ArenaProperties`, `PostgresAdaptersTest`.
+- **Files:** a new `db/migration/V2__battle_lease.sql` (`claimed_at timestamptz`), the `BattleRepository` port, both adapters' `claimNext`, `ArenaProperties`, `BattleWorker`, `PostgresAdaptersTest`.
 - **Proof:** save a `FIGHTING` battle whose `claimed_at` is older than the lease, then check that `claimNext()` returns it. A fresh `FIGHTING` battle must not be returned.
-- **Hint:** the subquery becomes `WHERE status = 'QUEUED' OR (status = 'FIGHTING' AND claimed_at < now() - :lease)`, and the `UPDATE` sets `claimed_at = now()`. Pass the lease as a `java.time.Duration` and let SQL do the time math.
+- **Hint:**
+  - Pass the lease through the port, as `claimNext(staleAfter: Duration)`, so adapters don't depend on the worker's config.
+  - In SQL: `WHERE status = 'QUEUED' OR (status = 'FIGHTING' AND claimed_at < now() - make_interval(secs => :staleSeconds))`, and the `UPDATE` sets `claimed_at = now()`. pgjdbc can't bind a `Duration`, so pass seconds.
+  - A re-claimed battle should start over with an empty log.
+  - Require `lease > max-battle-duration`, or a healthy battle could be taken over.
+  - The memory adapter needs a clock: inject `now: () -> Instant = Instant::now` and move time by hand in its test.
+- **Solution:** `solution/03-lease`.
 - **Teaches:** Flyway migrations, keeping the two adapters behind one port in agreement, and an at-least-once queue (a slow worker and a re-claimer can both finish a battle; is that OK here?).
 
 ### Level 4: stream a live battle (1–2 h)
 - **Goal:** `GET /battles/{id}/live` streams each new log line as a server-sent event and closes when the battle ends.
 - **Files:** `battles/internal/web/BattleController.kt`.
 - **Proof:** `curl -N localhost:8080/battles/<id>/live` prints lines as they happen. For a test, MockMvcTester's `exchange()` waits for async results.
-- **Hint:** Spring MVC accepts a `Flow` return value (with `produces = [MediaType.TEXT_EVENT_STREAM_VALUE]`). Build it with `flow { }`: poll `battles.find(id)`, `emit` the lines you haven't sent yet, `delay`, and stop when the status isn't `FIGHTING` or `QUEUED`. Polling the repository works across processes, because the worker saves every turn.
+- **Hint:** Spring MVC accepts a `Flow` return value (with `produces = [MediaType.TEXT_EVENT_STREAM_VALUE]`), even from a `suspend fun`, which lets you answer 404 before streaming starts. Build it with `flow { }`: poll `battles.find(id)`, `emit` the lines you haven't sent yet, `delay`, and stop when the status isn't `FIGHTING` or `QUEUED`. Polling the repository works across processes, because the worker saves every turn.
 - **Teaches:** the `flow { }` builder, `emit`, cold streams (each client gets its own polling loop), and cancellation when the client disconnects.
+- **Solution:** `solution/04-live`.
 
 ### Level 5: a leaderboard module (half a day)
 - **Goal:** a new module `leaderboard` with `GET /leaderboard` (wins per monster), under its own role profile.
@@ -463,14 +473,21 @@ Each level has a **goal**, the **files** to touch, a **proof** (the test you wri
   - (a) A public `Battles` query interface in the `battles` top-level package, implemented internally. It's simple and synchronous.
   - (b) A `BattleFinished` event published by the worker and handled with Spring Modulith's `@ApplicationModuleListener`. In-process events don't reach another process, so with split roles the listener runs in the *worker* process and writes its own `leaderboard` table.
 
-  Start with (a).
+  Start with (a). Add the new role to `spring.profiles.default` so local runs and tests include it.
 - **Teaches:** module APIs vs events, which is the core design question in a modular monolith.
+- **Solution:** `solution/05-leaderboard` (design a).
 
 ### Level 6: one poller, many fighters (1–2 h)
 - **Goal:** instead of N fighters each polling the database, one coroutine claims battles and hands them to N fighters through a `Channel`.
 - **Files:** `battles/internal/worker/BattleWorker.kt`.
 - **Proof:** every existing `BattleWorkerTest` stays green. Add one that counts `claimNext()` calls while the queue is empty (wrap the repository with `by`, as `FlakyClaims` does): one per poll interval, not N.
-- **Hint:** `val battles = Channel<Battle>()` (rendezvous: the poller only claims when a fighter is free). The poller runs `send`; each fighter runs `for (b in battles)`. Both live inside the same `supervisorScope`.
+- **Hint:**
+  - Use `val battles = Channel<Battle>()`. A rendezvous channel means the poller only claims when a fighter is free.
+  - The poller runs `send`; each fighter runs `for (b in battles)`. Both live inside the same `supervisorScope`.
+  - Two traps:
+    - If the worker stops while the poller is parked in `send()`, that battle is already claimed: requeue it under `NonCancellable`, and test it.
+    - The old loop's `try/catch` is gone, so each loop needs its own guard.
+- **Solution:** `solution/06-channel`.
 - **Teaches:** `Channel`, back-pressure, and fan-out. It's the GenStage producer/consumer shape.
 
 ### Level 7: measure the queue with delegation (1 h)
@@ -478,16 +495,26 @@ Each level has a **goal**, the **files** to touch, a **proof** (the test you wri
 - **Files:** a new `battles/internal/MeteredBattleRepository.kt`, plus a Spring `BeanPostProcessor` that wraps whichever `BattleRepository` bean exists.
 - **Proof:** a unit test wraps the in-memory repository with a `SimpleMeterRegistry` and checks that the timer count goes up.
 - **Hint:** `class MeteredBattleRepository(private val inner: BattleRepository, registry: MeterRegistry) : BattleRepository by inner` overrides only `claimNext`. The `BeanPostProcessor` returns the wrapper from `postProcessAfterInitialization` when `bean is BattleRepository`. That's exactly how Spring proxies work (see survival.md).
+  - `Timer.record { }` can't wrap a `suspend` call: use `Timer.start(registry)` and `sample.stop(timer)` in a `finally`.
+  - Take the registry as `ObjectProvider<MeterRegistry>`, so this early bean doesn't build it too soon.
+  - Add `metrics` to `management.endpoints.web.exposure.include`.
+- **Solution:** `solution/07-metrics`.
 - **Teaches:** interface delegation (`by`) instead of decorator boilerplate, and a look under Spring's hood.
 
 ### Level 8: make illegal states unrepresentable (half a day)
 - **Goal:** today a `Battle` can be `QUEUED` with a winner, or `FINISHED` with an empty log. Replace `status`/`log`/`winnerId` with a sealed state: `Queued`, `Fighting(log)`, `Finished(log, winnerId?)`, `Failed(log, reason)`.
 - **Files:** `Battle.kt`, both repositories' mappers, `BattleController.toResponse`, the tests.
 - **Proof:** the existing tests, adapted only where they construct battles. The HTTP response stays the same.
-- **Hint:** let `record`, `fail` and `requeue` become functions from one state to the next. The `status` column is now *derived* from the state's type in the mapper.
+- **Hint:**
+  - Let `claim`, `record`, `fail` and `requeue` become functions from one state to the next, and have `record` refuse a battle that isn't `Fighting`.
+  - Keep `status`, `log` and `winnerId` as *derived* read-only properties, so the HTTP layer and most callers don't change.
+  - The mapper picks the state from the `status` column. The failure reason needs its own column (a V2 migration).
+- **Solution:** `solution/08-sealed-state`.
 - **Teaches:** sealed classes for domain modelling, and mapping a rich type to a flat table.
 
 ### Capstone: Gradle subprojects (a day)
 - **Goal:** split into `:monsters`, `:battles` and `:app` Gradle subprojects, and replace the `internal` *packages* with Kotlin's `internal` *modifier*.
 - **Proof:** `scripts/check.sh` green, and `ModularityTest` can go, because the compiler now enforces the boundaries.
+- **Hint:** plan the tests before moving code. Many integration tests reach into other modules' internals (e.g. `MonsterRepository` to seed data). Once those are Kotlin `internal`, a test must live in the owning module's test source set, which sees its `internal`, or go through public APIs (HTTP, `Monsters`). A `@SpringBootTest` in `:battles` also needs an application class to boot. Keep the Flyway migrations in `:app`, which owns the database schema.
+- **Solution:** none yet. This is the open-ended one.
 - **Teaches:** how most large Kotlin monoliths are actually laid out.
