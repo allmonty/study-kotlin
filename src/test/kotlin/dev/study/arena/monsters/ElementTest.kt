@@ -12,4 +12,9 @@ class ElementTest {
             assertEquals(1.0, e.multiplierAgainst(e))
         }
     }
+
+    @Test
+    fun `every element is beaten by exactly one other`() {
+        Element.entries.forEach { e -> assertEquals(1, Element.entries.count { it.beats == e }, "$e") }
+    }
 }

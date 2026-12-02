@@ -37,19 +37,22 @@ value class MonsterName(
     }
 }
 
-/** Rock-paper-scissors: every element beats exactly one other. */
+/** A cycle of four: every element beats exactly one other and is beaten by exactly one. */
 enum class Element {
     FIRE,
     WATER,
     GRASS,
+    EARTH,
     ;
 
     val beats: Element
         get() =
+            // One cycle through all four, so each element beats one and is beaten by one.
             when (this) {
                 FIRE -> GRASS
+                GRASS -> EARTH
+                EARTH -> WATER
                 WATER -> FIRE
-                GRASS -> WATER
             }
 
     fun multiplierAgainst(defender: Element): Double =
