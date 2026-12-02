@@ -153,3 +153,22 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Decided: one write per turn, a `shortcut:` and ROADMAP debt.
 - Next: task 14, doc mismatch pass.
 - Blocked: none
+
+## 2026-12-02 — learning-improvements: task 14 doc corrections
+- Done: corrected
+  - the hexagon wording
+  - value-class boxing (nullable reference stays unboxed; generics box; name mangling)
+  - `@Autowired` in tests
+  - CoroutineName / debug mode
+  - virtual threads vs `Dispatchers.Unconfined`
+  - the `synchronized` compile error
+  - `$$` multi-dollar strings
+  - `assertIs` reified vs contract
+  - Gradle SAM-with-receiver
+  - no REPL in kotlinc
+  - the scheduling row
+  - Modulith checking main code only
+
+  Earlier commits already fixed jsr305, Sequence vs Flow, cancellation and shutdown.
+- Next: task 15, arena.http + debug flag + compose port.
+- Blocked: none

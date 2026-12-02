@@ -44,8 +44,8 @@ Roles are **Spring profiles**. `@Profile("api")` on the controllers and `@Profil
 
 Inside, two structures stack up:
 
-- **Modules** (Spring Modulith): each top-level package under `dev.study.arena` is a module (`monsters`, `battles`). Other modules may only touch a module's top-level package; `internal/` is private. `ModularityTest` fails the build if anyone cheats.
-- **Hexagon per module**: `internal/domain` is plain Kotlin. Ports are interfaces (`MonsterRepository`, `BattleRepository`). Adapters sit at the edges: `web/`, `memory/`, `postgres/`, `worker/`. `HexagonalTest` (ArchUnit) keeps Spring and JDBC out of the domain.
+- **Modules** (Spring Modulith): each top-level package under `dev.study.arena` is a module (`monsters`, `battles`). Other modules may only touch a module's top-level package; `internal/` is private. `ModularityTest` fails the build if anyone cheats. (It checks main code only: tests may reach into `internal` to set up data, as `BattleApiTest` does with `MonsterRepository`.)
+- **Hexagon per module**: the domain is plain Kotlin: `internal/domain` plus the module's public top-level types (`Monster`, `MonsterName`, `Monsters`), which are domain types too. Ports are interfaces (`MonsterRepository`, `BattleRepository`). Adapters sit at the edges: `web/`, `memory/`, `postgres/`, `worker/`. `HexagonalTest` (ArchUnit) keeps Spring and JDBC out of the domain.
 
 > Kotlin's `internal` keyword means "visible inside the same *Gradle module*", not the same package. This repo is one Gradle module, so `internal` can't enforce the boundaries. That's why the boundaries are tests. The usual next step for a growing monolith is one Gradle subproject per module. Then `internal` and the compiler enforce the boundaries for free.
 
@@ -58,7 +58,7 @@ Inside, two structures stack up:
 value class MonsterId(val value: UUID)
 ```
 
-**Value classes.** At runtime, `MonsterId` *is* a `UUID`: no wrapper object, no allocation. At compile time you can't pass a `BattleId` where a `MonsterId` is expected. Clojure gives you a bare UUID and a docstring; Elixir gives you a typespec that Dialyzer may or may not enforce. Here the compiler stops the mistake. The wrapper only appears ("boxing") when the value is used as a nullable, a generic, or an interface.
+**Value classes.** At runtime, `MonsterId` *is* a `UUID`: no wrapper object, no allocation. At compile time you can't pass a `BattleId` where a `MonsterId` is expected. Clojure gives you a bare UUID and a docstring; Elixir gives you a typespec that Dialyzer may or may not enforce. Here the compiler stops the mistake. The wrapper object only appears (*boxing*: allocating a small object to hold the value) when the value is used as a generic type argument (`ConcurrentHashMap<MonsterId, Monster>`, `listOf(challengerId, defenderId)`), as an interface or `Any`, or as a nullable whose underlying type is a primitive (`Int?`). `MonsterId?` wraps a reference type, so it stays a plain nullable `UUID`. Boxing costs one allocation; the type safety is worth it either way. Functions that take value classes get mangled JVM names (`find-hI9h0ro`), which makes them awkward to call from Java.
 
 ```kotlin
 enum class Element { FIRE, WATER, GRASS;
@@ -218,7 +218,7 @@ class MonsterController(private val monsters: MonsterService) {
 }
 ```
 
-- **Constructor injection with `private val` in the primary constructor**: no `@Autowired`, no field, no setter. Declaring a property and injecting it is one line.
+- **Constructor injection with `private val` in the primary constructor**: no `@Autowired`, no field, no setter. Declaring a property and injecting it is one line. (Tests do write `@Autowired` on constructor parameters: JUnit creates test classes, not Spring, so Spring needs the hint there.)
 - **`suspend` controllers.** Spring MVC 7 runs a `suspend fun` handler as a coroutine (it needs `kotlinx-coroutines-reactor` on the classpath). It's the same code you'd write in WebFlux.
 - **`?: throw`.** `throw` is an *expression* of type `Nothing` (the bottom type), so it fits on the right of `?:`. The same trick works with `?: return` and `?: error("...")`.
 - **Non-null request fields.** `CreateMonsterRequest(val name: String)`: if the JSON has no `name`, the Jackson Kotlin module refuses to construct the object, and the request fails with 400 (`rejects a missing name` test). The Kotlin type *is* the schema at the trust boundary.
@@ -261,7 +261,7 @@ class BattleWorker(...) : SmartLifecycle {
 
 **Structured concurrency** is the key idea. Every coroutine is launched *in a scope*, and a scope can't finish until its children finish. Cancelling a scope cancels every child (`stop()` → `cancelAndJoin()`). In the default policy, if a child throws, the parent and all siblings are cancelled. `SupervisorJob` (on a scope) and `supervisorScope { }` (inside a coroutine) change that: siblings survive a failing child. That's the closest thing to a `:one_for_one` supervisor, except nothing restarts. That's why `fightSafely` catches per-battle errors itself.
 
-**`CoroutineContext` is a map you `+` together**: a `Job` (lifecycle), a `Dispatcher` (which threads), a `CoroutineName` (shows up in logs as `@fighter-2`, see the compose logs). `Dispatchers.Default` is sized for CPU work; `Dispatchers.IO` is an elastic pool for blocking calls.
+**`CoroutineContext` is a map you `+` together**: a `Job` (lifecycle), a `Dispatcher` (which threads), a `CoroutineName` (for debugging: in kotlinx *debug mode* (`-Dkotlinx.coroutines.debug`, also switched on by `-ea`, which Gradle tests use) it's appended to the thread name, like `DefaultDispatcher-worker-2 @fighter-2#5`. The `fighter-2` in the compose logs comes from the worker logging the name explicitly). `Dispatchers.Default` is sized for CPU work; `Dispatchers.IO` is an elastic pool for blocking calls.
 
 ```kotlin
     private suspend fun fightLoop() {
@@ -320,7 +320,7 @@ class BattleWorker(...) : SmartLifecycle {
 
 **Cleanup in a cancelled coroutine needs `NonCancellable`.** When a rolling deploy stops a worker mid-battle, the fighter is already cancelled, so *any* suspending call (`battles.save`) would throw at once. `withContext(NonCancellable)` runs that one block anyway and hands the battle back to the queue for another worker. It's the coroutine version of a `finally` that must not be skipped. Use it only for short cleanup.
 
-> **Coroutines vs virtual threads.** `application.yml` also sets `spring.threads.virtual.enabled: true`, so Tomcat serves each request on a JVM virtual thread (Project Loom). Virtual threads make *blocking* code cheap. Coroutines add *structure*: scopes, cancellation, `Flow`. In a Kotlin shop you'll meet both, typically coroutines in the code and virtual threads underneath.
+> **Coroutines vs virtual threads.** `application.yml` also sets `spring.threads.virtual.enabled: true`, so Tomcat serves each request on a JVM virtual thread (Project Loom). Virtual threads make *blocking* code cheap. Coroutines add *structure*: scopes, cancellation, `Flow`. They don't stack the way you might assume, though. Spring starts a `suspend` handler with `Dispatchers.Unconfined`, and after the first `withContext(Dispatchers.IO)` the coroutine runs on platform IO threads, so the virtual thread only runs the start of the request. For MVC + JDBC, plain blocking `fun` handlers on virtual threads are simpler and scale as well. `suspend` pays off when you fan out (`BattleService`'s concurrent lookups), cancel, or stream. This project uses `suspend` throughout so you can learn it; in a Kotlin shop you'll meet both styles.
 
 ---
 
@@ -333,7 +333,7 @@ override suspend fun claimNext(): Battle? = claimLock.withLock {
 }
 ```
 
-`kotlinx.coroutines.sync.Mutex` **suspends** a waiting coroutine instead of blocking its thread. Never wrap a `suspend` call in `synchronized`: the coroutine can resume on another thread while still "holding" a monitor. The `?.copy(...)?.also {...}` chain reads as "if there's a queued battle, mark it fighting, store it, return it".
+`kotlinx.coroutines.sync.Mutex` **suspends** a waiting coroutine instead of blocking its thread. You can't even wrap a `suspend` call in `synchronized`: the compiler rejects it ("the 'delay' suspension point is inside a critical section"), because the coroutine could resume on another thread while "holding" the monitor. The `?.copy(...)?.also {...}` chain reads as "if there's a queued battle, mark it fighting, store it, return it".
 
 `StorageGuard.kt` explains why this adapter only works when `api` and `worker` share one JVM, and refuses to boot otherwise. That's `check()` in an `init` block, failing fast at startup.
 
@@ -353,7 +353,7 @@ override suspend fun claimNext(): Battle? = withContext(Dispatchers.IO) {
 ```
 
 - **`withContext(Dispatchers.IO)`** moves the blocking JDBC call off the caller's thread and suspends until it's done. That's how blocking libraries fit into suspending ports.
-- **`"""raw strings"""`** hold multi-line SQL with no escaping. `$` would interpolate, so be careful in SQL that uses `$1`.
+- **`"""raw strings"""`** hold multi-line SQL with no escaping. `$name` would interpolate. For SQL or JSON full of literal `$`, Kotlin 2.2's multi-dollar strings flip the rule: in `$$"""... $1 ..."""` a single `$` is literal and `$$name` interpolates.
 - **`SKIP LOCKED`**: each worker's subquery skips rows another transaction has locked, so N workers pull N different battles with no coordinator. `PostgresAdaptersTest` runs 8 concurrent claimers over 20 battles. Delete those two words and the test fails.
 - **Platform types, the null-safety hole.** Java methods like `rs.getString("name")` return `String!`, a "platform type" the compiler can't verify. Kotlin lets you treat it as `String` *or* `String?`; if it's really null you get an NPE at that line. Annotated Java libraries close the hole for you: Spring 7 is fully annotated with **JSpecify**, and Kotlin 2.1+ enforces those annotations strictly by default, so a Spring method that can return null comes back as `String?` with no compiler flag. (Older guides tell you to add `-Xjsr305=strict`; that flag only covers the older JSR-305 annotations.) The JDK and JDBC are *not* annotated, so `ResultSet` values stay platform types. There, validate explicitly at the edge with `requireNotNull(...)` / `?.let(::MonsterId)`, as `toBattle()` does. **Validate at the Java boundary; trust types inside.**
 - **`inline fun <reified E : Enum<E>> ResultSet.enum(column: String): E = enumValueOf(...)`** reads any enum column: `element = enum("element")`, `status = enum("status")`, with the type inferred from the target. Normally type arguments are erased at runtime, so a generic function can't ask "which enum is `E`?". `inline` + `reified` copies the function body into each call site with the real type filled in. This is how `runApplication<ArenaApplication>()` and `assertIs<Knockout>()` work too.
@@ -367,10 +367,10 @@ override suspend fun claimNext(): Battle? = withContext(Dispatchers.IO) {
 - **`ArenaProperties`**: `@ConfigurationProperties` on a `data class` with only `val`s, bound through the constructor, so config is immutable and typed (`Duration` parses `300ms`). `toKotlinDuration()` bridges `java.time.Duration` to `kotlin.time.Duration`, which you can also write as `10.milliseconds` (extension *properties* on `Int`).
 - **Tests**:
   - Backtick names (`` fun `same seed gives the same battle`() ``) are legal identifiers in Kotlin.
-  - `kotlin.test`'s `assertIs<Knockout>(x)` *returns* `x` smart-cast to `Knockout`. That works through a compiler **contract**.
+  - `kotlin.test`'s `assertIs<Knockout>(x)` does two things. It *returns* `x` typed as `Knockout`, because it is `inline` with a **reified** type parameter. And through a compiler **contract** (`returns() implies (value is T)`), the *original variable* is smart-cast after the call too.
   - `List(10) { ... }` builds a list from an index lambda, and `buildList { while (true) add(next() ?: break) }` shows `break` as an expression inside elvis.
   - `runBlocking` bridges JUnit's blocking world into coroutines. Use it only at the top (tests, `main`), never inside suspending code.
-- **`build.gradle.kts`** is Kotlin too. `spotless { kotlin { ktlint() } }` works because of **lambdas with receivers**: inside `spotless { }`, `this` is the Spotless extension, so its methods are called bare. It's the same mechanism as `sequence { yield() }` and `buildList { add() }`, and it's how every Kotlin DSL (Ktor routing, kotlinx.html, Compose) is built. Kotlin has no macros. DSLs come from typed lambdas, so the IDE autocompletes them.
+- **`build.gradle.kts`** is Kotlin too. Inside `spotless { }`, `this` is the Spotless extension, so its methods are called bare. That's the idea of **lambdas with receivers**, the same as `sequence { yield() }` and `buildList { add() }`, and it's how Kotlin DSLs (Ktor routing, kotlinx.html) are built. (Gradle gets there slightly differently: its blocks take a Java `Action<T>`, which Gradle's *SAM-with-receiver* compiler plugin turns into a receiver; Compose also relies on a compiler plugin.) Kotlin has no macros. DSLs come from typed lambdas, so the IDE autocompletes them.
 - **The gate (`scripts/check.sh`)**: ktlint formatting, detekt (complexity, magic numbers, return count…), compiler warnings as errors, tests, and jscpd duplication. A detekt finding is a design hint more often than a nuisance.
 
 ---

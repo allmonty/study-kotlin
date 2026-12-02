@@ -14,7 +14,7 @@ A senior Clojure/Elixir engineer can run, poke at, and *trust* the project: ther
 - [x] AC5: 400/404 responses carry the reason as RFC 9457 `detail` (test).
 - [x] AC6: monster-name validation lives in the domain (`MonsterName` value class), not only the controller.
 - [x] AC7: while a battle is FIGHTING, `GET /battles/{id}` shows the log growing turn by turn.
-- [ ] AC8: every factual mismatch listed in both reviews is fixed in walkthrough.md / comparation.md / code comments.
+- [x] AC8: every factual mismatch listed in both reviews is fixed in walkthrough.md / comparation.md / code comments.
 - [ ] AC9: `arena.http` plays a full battle without copying ids by hand; README has a "Start here" path and the run prerequisites.
 - [x] AC10: `survival.md` covers Spring, Gradle-for-mix/deps.edn users, and a JVM glossary in ≤150 lines.
 - [x] AC11: walkthrough §12 is a graded ladder: each level has a goal, files, a test that proves it, and a hint.
@@ -47,7 +47,7 @@ Each task is one commit, test-first where it changes behaviour, with `scripts/ch
 - [x] 13. `feat(worker)`: persist the log each turn, so `onEach` has a real side effect (`shortcut:` comment: one write per turn). — verify: a test sees FIGHTING with a non-empty log (P4, S5, AC7)
 
 **C. Learning material**
-- [ ] 14. `docs`: fix every remaining mismatch:
+- [x] 14. `docs`: fix every remaining mismatch:
   - CoroutineName/debug mode
   - cancellation wording
   - the REPL (use `kotlinc -e` / `.main.kts`)

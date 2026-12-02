@@ -20,9 +20,9 @@ A comparison for someone fluent in Clojure and Elixir and new to Kotlin. Example
 | Metaprogramming | macros | macros (hygienic) | **none in the language**: DSLs via lambdas-with-receiver; compiler plugins (KSP, all-open) |
 | Concurrency | threads, atoms/refs/agents, core.async | processes + mailboxes, OTP | coroutines, structured concurrency, `Flow`, `Channel`, `Mutex` |
 | Failure model | try/catch | supervisors restart processes | parent/child cancellation; nothing restarts; you catch |
-| Scheduling | OS/JVM threads | preemptive (reductions) | cooperative (suspension points) on thread pools; virtual threads underneath |
+| Scheduling | OS/JVM threads | preemptive (reductions) | cooperative (suspension points) on thread pools (`Dispatchers.Default`/`IO`) |
 | Mutable state | atoms (CAS), refs (STM) | process state | `val`/`var`, `Mutex`, `StateFlow`, `AtomicReference` |
-| Workflow | REPL-first | IEx + recompile | IDE-first (IntelliJ), compile/test loop; `kotlinc` REPL exists but is secondary |
+| Workflow | REPL-first | IEx + recompile | IDE-first (IntelliJ), compile/test loop. No REPL in current `kotlinc`: use `kotlinc -e '...'`, `.main.kts` scripts, IntelliJ scratch files or Kotlin Notebook |
 | Build | deps.edn / Leiningen | mix | Gradle (Kotlin DSL) or Maven |
 | Runtime | JVM | BEAM | JVM (also Kotlin/Native, Kotlin/JS, Wasm via Multiplatform) |
 
