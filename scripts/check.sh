@@ -5,4 +5,5 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 ./gradlew --quiet spotlessCheck detekt check
-npx --yes jscpd@4 --silent --threshold 3 --min-lines 8 src
+# import blocks are not real duplication
+npx --yes jscpd@4 --silent --threshold 3 --min-lines 8 --ignore-pattern "import .*" src
