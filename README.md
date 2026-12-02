@@ -79,6 +79,7 @@ docker compose exec postgres psql -U arena arena   # look at the battles table
 | `GET` | `/monsters/{id}` | 200 or 404 |
 | `POST` | `/battles` `{challengerId, defenderId}` | 202 QUEUED, or 400 for unknown or identical monsters (RFC 9457 problem detail with the reason) |
 | `GET` | `/battles/{id}` | status (QUEUED / FIGHTING / FINISHED / FAILED), the log so far, winner |
+| `GET` | `/battles/{id}/live` | server-sent events, one per turn, until the battle ends (`curl -N`) |
 | `GET` | `/actuator/health` | health of any role |
 
 ## Learn from it
