@@ -188,3 +188,8 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Done: survival.md (70 lines): Spring concepts with Elixir/Clojure analogies, a mix/deps.edn → Gradle table, a JVM glossary, IntelliJ in five minutes. Linked from README, walkthrough and AGENTS. Commands checked (`--tests` wildcard, bootJar names, `asdf set -u`).
 - Next: task 18, Try-it boxes and Dart/Python bridges.
 - Blocked: none
+
+## 2026-12-02 — learning-improvements: stronger shutdown test (found during task 18)
+- Done: the stop-mid-battle test now uses a repository whose `save` suspends (`yield()`), like the JDBC adapter. Before, the in-memory save never suspended, so the test passed even without `NonCancellable`; now removing it fails the test (checked).
+- Next: task 18, Try-it boxes.
+- Blocked: none

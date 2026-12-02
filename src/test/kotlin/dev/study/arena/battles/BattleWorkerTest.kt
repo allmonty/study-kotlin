@@ -18,6 +18,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import java.time.Duration
 import kotlin.random.Random
 import kotlin.test.Test
@@ -56,6 +57,16 @@ class BattleWorkerTest {
         override suspend fun claimNext(): Battle? {
             if (failuresLeft-- > 0) error("database unavailable")
             return real.claimNext()
+        }
+    }
+
+    /** Saves that really suspend, like the JDBC adapter's withContext(IO): they throw if the caller is cancelled. */
+    private class SuspendingSaves(
+        private val real: BattleRepository,
+    ) : BattleRepository by real {
+        override suspend fun save(battle: Battle) {
+            yield()
+            real.save(battle)
         }
     }
 
@@ -140,7 +151,7 @@ class BattleWorkerTest {
     fun `stopping mid-battle hands the battle back to the queue`() =
         runTest {
             val (battle, _) = queueBattle()
-            val fighters = worker().launchIn(backgroundScope)
+            val fighters = worker(SuspendingSaves(battles)).launchIn(backgroundScope)
             assertEquals(BattleStatus.FIGHTING, statusAfter(battle, 2 * TURN_MS))
 
             fighters.cancelAndJoin()
