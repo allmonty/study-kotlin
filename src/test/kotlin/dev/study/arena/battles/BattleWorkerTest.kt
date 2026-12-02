@@ -89,6 +89,16 @@ class BattleWorkerTest {
         }
 
     @Test
+    fun `the log grows turn by turn while the battle is fought`() =
+        runTest {
+            val (battle, _) = queueBattle()
+            worker().launchIn(backgroundScope)
+
+            assertEquals(BattleStatus.FIGHTING, statusAfter(battle, TURN_MS))
+            assertEquals(1, battles.find(battle.id)?.log?.size)
+        }
+
+    @Test
     fun `a failing claim backs off instead of killing the fighter`() =
         runTest {
             val (battle, events) = queueBattle()

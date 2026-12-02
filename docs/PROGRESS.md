@@ -147,3 +147,9 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Done: a nested sealed `BattleEvent.Attack` (Hit, Miss); `strike` returns `Attack`; `narrate` uses an `is Hit if critical` guard with its own phrasing; `NarrationTest` (the critical case failed first); the engine test's cast chain is replaced by `assertIs<Attack>`.
 - Next: task 13, live log per turn.
 - Blocked: none
+
+## 2026-12-02 — learning-improvements: task 13 live log
+- Done: `Battle.record(event)` reducer replaces `finish(events)`; the worker pipeline is `asFlow → onEach(delay) → runningFold(record) → drop(1) → onEach(save) → last()`, so the log grows per turn (test failed first). Walkthrough §5/§8 updated, including the corrected Sequence-vs-Flow explanation.
+- Decided: one write per turn, a `shortcut:` and ROADMAP debt.
+- Next: task 14, doc mismatch pass.
+- Blocked: none

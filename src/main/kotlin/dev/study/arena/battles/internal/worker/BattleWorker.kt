@@ -16,8 +16,10 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -122,20 +124,23 @@ class BattleWorker(
         val defender = monsters.find(battle.defenderId) ?: error("monster ${battle.defenderId} is gone")
         val turnDelay = properties.turnDelay.toKotlinDuration()
 
-        // Sequence can't suspend between items; turning it into a Flow can.
-        val events =
+        // The pure engine yields events; the Flow adds the effects: pace each turn, fold it into the battle, save.
+        val finished =
             BattleEngine
                 .fight(challenger, defender, random)
                 .asFlow()
                 .onEach { delay(turnDelay) }
-                .toList()
+                .runningFold(battle, Battle::record) // like Clojure's `reductions`: emits every intermediate state
+                .drop(1) // the initial, unchanged battle
+                // shortcut: one write per turn so pollers see the fight unfold; batch if the DB becomes a bottleneck.
+                .onEach { battles.save(it) }
+                .last()
 
-        battles.save(battle.finish(events))
         log.info(
-            "{} finished battle {} in {} turns",
+            "{} finished battle {} after {} events",
             currentCoroutineContext()[CoroutineName]?.name,
             battle.id,
-            events.last().turn,
+            finished.log.size,
         )
     }
 }

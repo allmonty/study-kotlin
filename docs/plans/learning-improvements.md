@@ -13,7 +13,7 @@ A senior Clojure/Elixir engineer can run, poke at, and *trust* the project: ther
 - [x] AC4: the worker is unit-tested with `runTest` and virtual time: no real sleeps, fixed seed, no Spring context.
 - [x] AC5: 400/404 responses carry the reason as RFC 9457 `detail` (test).
 - [x] AC6: monster-name validation lives in the domain (`MonsterName` value class), not only the controller.
-- [ ] AC7: while a battle is FIGHTING, `GET /battles/{id}` shows the log growing turn by turn.
+- [x] AC7: while a battle is FIGHTING, `GET /battles/{id}` shows the log growing turn by turn.
 - [ ] AC8: every factual mismatch listed in both reviews is fixed in walkthrough.md / comparation.md / code comments.
 - [ ] AC9: `arena.http` plays a full battle without copying ids by hand; README has a "Start here" path and the run prerequisites.
 - [x] AC10: `survival.md` covers Spring, Gradle-for-mix/deps.edn users, and a JVM glossary in ≤150 lines.
@@ -44,7 +44,7 @@ Each task is one commit, test-first where it changes behaviour, with `scripts/ch
 - [x] 10. `feat(worker)`: `withTimeout(maxBattleDuration)` per battle (`kotlin.time.Duration` in `ArenaProperties`). — verify: runTest with a slow fake (G4)
 - [x] 11. `refactor(adapters)`: a reified `ResultSet.enum<E>()`, `getOrNull()`, and consistent `requireNotNull` in both mappers. — verify: Postgres tests (G5, N2, N3)
 - [x] 12. `refactor(battles)`: an `Attack` sealed sub-interface (Hit/Miss) and a `when` guard condition for critical hits in `narrate`. — verify: engine tests (G6, N8)
-- [ ] 13. `feat(worker)`: persist the log each turn, so `onEach` has a real side effect (`shortcut:` comment: one write per turn). — verify: a test sees FIGHTING with a non-empty log (P4, S5, AC7)
+- [x] 13. `feat(worker)`: persist the log each turn, so `onEach` has a real side effect (`shortcut:` comment: one write per turn). — verify: a test sees FIGHTING with a non-empty log (P4, S5, AC7)
 
 **C. Learning material**
 - [ ] 14. `docs`: fix every remaining mismatch:

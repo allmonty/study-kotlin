@@ -146,16 +146,21 @@ object BattleEngine {
 ## 5. `battles/internal/domain/Battle.kt`: an immutable aggregate
 
 ```kotlin
-fun finish(events: List<BattleEvent>): Battle = copy(
-    status = BattleStatus.FINISHED,
-    log = events.map(BattleEvent::narrate),
-    winnerId = (events.lastOrNull() as? BattleEvent.Knockout)?.winner?.id,
-)
+fun record(event: BattleEvent): Battle {
+    val next = copy(log = log + event.narrate())
+    return when (event) {
+        is BattleEvent.Knockout -> next.copy(status = BattleStatus.FINISHED, winnerId = event.winner.id)
+        is BattleEvent.Draw -> next.copy(status = BattleStatus.FINISHED)
+        is BattleEvent.Attack -> next
+    }
+}
 ```
 
 - **`copy(...)` with named args** is the Kotlin version of `(assoc battle :status :finished)` / `%{battle | status: :finished}`. It's typed, and a misspelled field is a compile error.
-- **`BattleEvent::narrate`** is a *function reference*, and it works for extension functions too.
-- **`as?`** is a safe cast: the value if the type matches, otherwise `null`. Chained with **`?.`** (safe call), you get "winner id if the last event was a knockout, else null" without one `if`.
+- **A reducer.** `record` is `(state, event) -> state`, so a whole battle is a fold: `events.fold(Battle.queue(a, b), Battle::record)` (`PostgresAdaptersTest`), exactly `(reduce record battle events)`. The worker uses the streaming version (§8).
+- **`Battle::record`** is a *function reference* to a member: as a function it takes the receiver as its first argument, `(Battle, BattleEvent) -> Battle`, which is the shape `fold` wants.
+- **Exhaustive over a nested sealed type.** `is BattleEvent.Attack` covers both `Hit` and `Miss` in one branch, and the compiler still knows the `when` is complete.
+- **`log + event.narrate()`**: `+` on a read-only `List` returns a *new* list (operator overloading via `plus`). It copies, which is fine for a few dozen lines but isn't a persistent data structure like Clojure's vectors.
 
 ### Null safety (the feature you'll use the most)
 
@@ -280,13 +285,16 @@ class BattleWorker(...) : SmartLifecycle {
 **The classic coroutine bug:** `catch (e: Exception)` and `runCatching {}` also catch `CancellationException`, which can turn "please stop" into "log and keep going". The modern idiom is `ensureActive()` in the catch block. It rethrows only when *your* coroutine is cancelled, so a `TimeoutCancellationException` from an inner `withTimeout` is still handled as an ordinary failure.
 
 ```kotlin
-        val events = BattleEngine.fight(challenger, defender, Random.Default)
+        val finished = BattleEngine.fight(challenger, defender, random)
             .asFlow()
             .onEach { delay(turnDelay) }
-            .toList()
+            .runningFold(battle, Battle::record)   // emits the battle after every turn
+            .drop(1)                               // skip the initial, unchanged battle
+            .onEach { battles.save(it) }           // one write per turn: GET shows the fight unfold
+            .last()
 ```
 
-**`Sequence` vs `Flow`.** A `Sequence` is lazy but synchronous: you can't call `delay` inside its operators. A **`Flow`** is the suspending version: a cold, async stream with operators (`map`, `onEach`, `buffer`, `flatMapMerge`…). Converting with `asFlow()` lets the worker pace the battle turn by turn without touching the pure engine. Think of Elixir `Stream` → `GenStage`, or `core.async` channels with transducers.
+**`Sequence` vs `Flow`.** The engine returns a lazy `Sequence`. You *can* suspend while consuming one: a plain `for (event in events) { delay(turnDelay); ... }` compiles, because the loop body is ordinary code in a suspend function. What can't suspend is the `sequence { }` builder body and the non-inline sequence *operators* (`Sequence.map`, `onEach`…). A **`Flow`** is the suspending stream: a cold, async pipeline whose operators all take suspending lambdas. `asFlow()` lets the worker write pacing, folding and saving as one pipeline without touching the pure engine. `runningFold` is Clojure's `reductions` (Elixir's `Stream.scan`): it emits every intermediate state, and the worker saves each one, so polling `GET /battles/{id}` shows the log grow turn by turn.
 
 **Concurrency limit.** Exactly `concurrency` fighter loops exist, so at most that many battles run per process. That's simpler than a `Semaphore` and has the same bound. To scale further, run more `worker` replicas. `SKIP LOCKED` lets them share the queue.
 

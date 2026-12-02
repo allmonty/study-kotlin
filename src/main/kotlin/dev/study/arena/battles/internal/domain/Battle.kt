@@ -29,12 +29,15 @@ data class Battle(
         require(challengerId != defenderId) { "a monster cannot fight itself" }
     }
 
-    fun finish(events: List<BattleEvent>): Battle =
-        copy(
-            status = BattleStatus.FINISHED,
-            log = events.map(BattleEvent::narrate),
-            winnerId = (events.lastOrNull() as? BattleEvent.Knockout)?.winner?.id,
-        )
+    /** Applies one turn: appends its narration and, on the final event, records the result. */
+    fun record(event: BattleEvent): Battle {
+        val next = copy(log = log + event.narrate())
+        return when (event) {
+            is BattleEvent.Knockout -> next.copy(status = BattleStatus.FINISHED, winnerId = event.winner.id)
+            is BattleEvent.Draw -> next.copy(status = BattleStatus.FINISHED)
+            is BattleEvent.Attack -> next // one branch covers the whole nested sealed group
+        }
+    }
 
     fun fail(reason: String): Battle =
         copy(
