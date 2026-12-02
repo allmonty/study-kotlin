@@ -77,3 +77,8 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Done: comparation.md (Kotlin vs Clojure vs Elixir table, same-idea-three-ways, scaling the monolith per ecosystem, habits, why companies pick Kotlin, best practices). Plan complete; all ACs ticked.
 - Next: exercises in walkthrough.md §12; ROADMAP debt (battle lease).
 - Blocked: none
+
+## 2026-12-02 — learning-improvements: plan
+- Done: a Kotlin-specialist review and a senior-learner review (subagents, not committed); plan written and approved (all phases; advanced features as exercises).
+- Next: task 1, make the worker testable with runTest.
+- Blocked: none
