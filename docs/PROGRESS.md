@@ -119,3 +119,8 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Done: `check(api && worker)`; the guard test is parameterized over api-only, worker-only and no-role (the no-role case failed first).
 - Next: task 8, build cleanup.
 - Blocked: none
+
+## 2026-12-02 — learning-improvements: task 8 build cleanup
+- Done: dropped `-Xjsr305=strict` (JSpecify is enforced by default since Kotlin 2.1, which Spring 7 uses); `extraWarnings = true`; every dependency and the detekt Kotlin pin moved into the version catalog; `testLogging` prints full failures. Docs corrected. 33 tests green.
+- Next: task 9, coroutineScope/async lookups.
+- Blocked: none

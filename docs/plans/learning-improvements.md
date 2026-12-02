@@ -37,7 +37,7 @@ Each task is one commit, test-first where it changes behaviour, with `scripts/ch
 - [x] 5. `fix(api)`: enable problem details; assert `$.detail`. — verify: API tests (S1, AC5)
 - [x] 6. `refactor(monsters)`: `MonsterName` value class with validation; the controller maps to 400. — verify: domain + API tests (S9, AC6)
 - [x] 7. `fix`: StorageGuard requires both roles (`api && worker`). — verify: guard test for the memory-only profile (N4)
-- [ ] 8. `build`: drop `-Xjsr305` (JSpecify is strict by default); move starters and pins into the version catalog; `testLogging` with the full exception format. — verify: check green (M3, N10, P2)
+- [x] 8. `build`: drop `-Xjsr305` (JSpecify is strict by default); move starters and pins into the version catalog; `testLogging` with the full exception format. — verify: check green (M3, N10, P2)
 
 **B. Kotlin features where they fit naturally**
 - [ ] 9. `refactor(battles)`: `coroutineScope { async }` for the two monster lookups; plain statements instead of the `?.let ?: also.let` chain. — verify: API tests (G3, N1)

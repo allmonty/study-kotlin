@@ -140,7 +140,7 @@ The costs: slower compile than Java, Gradle complexity, `final`-by-default frict
 - `Flow` for streams, `StateFlow` for observable state, `Channel` for hand-off between coroutines. Use `Mutex` rather than `synchronized` in suspending code.
 
 **Interop and Spring**
-- Compile with `-Xjsr305=strict`, and treat values from Java as untrusted for nullability at the boundary.
+- Know which Java code is annotated. JSpecify-annotated libraries (Spring 7, many newer libraries) are enforced by default since Kotlin 2.1. Unannotated ones (the JDK, JDBC) return platform types: treat those values as untrusted for nullability at the boundary. (`-Xjsr305=strict` is only for older JSR-305-annotated libraries.)
 - Constructor injection with `private val`, `@ConfigurationProperties` on immutable data classes, the `kotlin-spring` plugin.
 - With JPA, entities are *not* `data class`es: add the `kotlin-jpa` plugin and use plain classes with an id-based `equals`. Or skip JPA and use `JdbcClient` / jOOQ / Exposed.
 

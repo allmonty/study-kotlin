@@ -15,8 +15,8 @@ kotlin {
     jvmToolchain(25)
     compilerOptions {
         allWarningsAsErrors = true
-        // Spring's nullability annotations (JSpecify) become real Kotlin nullable/non-null types.
-        freeCompilerArgs.add("-Xjsr305=strict")
+        extraWarnings = true
+        // No -Xjsr305 flag: Spring 7 uses JSpecify annotations, which Kotlin 2.1+ enforces strictly by default.
     }
 }
 
@@ -33,28 +33,35 @@ dependencyManagement {
 }
 
 dependencies {
-    implementation("org.springframework.boot:spring-boot-starter-webmvc")
-    implementation("org.springframework.boot:spring-boot-starter-actuator")
-    implementation("tools.jackson.module:jackson-module-kotlin")
-    implementation("org.springframework.boot:spring-boot-starter-jdbc")
-    implementation("org.springframework.boot:spring-boot-starter-flyway")
-    runtimeOnly("org.flywaydb:flyway-database-postgresql")
-    runtimeOnly("org.postgresql:postgresql")
-    implementation("org.jetbrains.kotlin:kotlin-reflect")
+    implementation(libs.spring.boot.starter.webmvc)
+    implementation(libs.spring.boot.starter.actuator)
+    implementation(libs.spring.boot.starter.jdbc)
+    implementation(libs.spring.boot.starter.flyway)
+    implementation(libs.jackson.kotlin)
+    implementation(libs.kotlin.reflect)
     // Lets Spring MVC call `suspend fun` controllers.
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-reactor")
+    implementation(libs.kotlinx.coroutines.reactor)
+    runtimeOnly(libs.flyway.postgresql)
+    runtimeOnly(libs.postgresql)
 
-    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
-    testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test")
-    testImplementation("org.springframework.modulith:spring-modulith-starter-test")
-    testImplementation("org.springframework.boot:spring-boot-testcontainers")
-    testImplementation("org.testcontainers:testcontainers-junit-jupiter")
-    testImplementation("org.testcontainers:testcontainers-postgresql")
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation(libs.spring.boot.starter.webmvc.test)
+    testImplementation(libs.spring.boot.testcontainers)
+    testImplementation(libs.spring.modulith.starter.test)
+    testImplementation(libs.kotlin.test.junit5)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.testcontainers.junit)
+    testImplementation(libs.testcontainers.postgresql)
+    testRuntimeOnly(libs.junit.platform.launcher)
 }
 
-tasks.test { useJUnitPlatform() }
+tasks.test {
+    useJUnitPlatform()
+    // Show expected/actual and the stack trace in the console, not only in the HTML report.
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}
 
 detekt {
     buildUponDefaultConfig = true
@@ -69,7 +76,12 @@ spotless {
 // detekt runs its own Kotlin compiler; pin it to the version detekt was built with (see detekt docs).
 configurations.matching { it.name == "detekt" }.configureEach {
     resolutionStrategy.eachDependency {
-        if (requested.group == "org.jetbrains.kotlin") useVersion("2.4.10")
+        if (requested.group == "org.jetbrains.kotlin") {
+            useVersion(
+                libs.versions.detekt.kotlin
+                    .get(),
+            )
+        }
     }
 }
 
