@@ -14,4 +14,11 @@ data class ArenaProperties(
     val pollInterval: Duration,
     /** A battle still running after this is called off as FAILED, so one stuck battle can't hold a fighter. */
     val maxBattleDuration: Duration,
-)
+    /** A FIGHTING battle claimed longer ago than this is assumed abandoned (crashed worker) and claimed again. */
+    val lease: Duration,
+) {
+    init {
+        // Otherwise a healthy, still-running battle could be taken over by a second worker.
+        require(lease > maxBattleDuration) { "app.arena.lease must be longer than max-battle-duration" }
+    }
+}

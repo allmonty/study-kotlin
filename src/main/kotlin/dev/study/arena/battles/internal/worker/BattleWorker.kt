@@ -83,7 +83,7 @@ class BattleWorker(
         val pollInterval = properties.pollInterval.toKotlinDuration()
         while (currentCoroutineContext().isActive) {
             try {
-                val battle = battles.claimNext()
+                val battle = battles.claimNext(lease)
                 if (battle == null) delay(pollInterval) else fightSafely(battle)
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
@@ -94,6 +94,7 @@ class BattleWorker(
     }
 
     private val maxBattleDuration = properties.maxBattleDuration.toKotlinDuration()
+    private val lease = properties.lease.toKotlinDuration()
 
     @Suppress("TooGenericExceptionCaught") // one broken battle must not kill the fighter loop
     private suspend fun fightSafely(battle: Battle) {
@@ -118,7 +119,6 @@ class BattleWorker(
         }
     }
 
-    // shortcut: a battle claimed by a worker that crashes (no clean stop) stays FIGHTING; add a lease when it matters.
     private suspend fun fight(battle: Battle) {
         val challenger = monsters.find(battle.challengerId) ?: error("monster ${battle.challengerId} is gone")
         val defender = monsters.find(battle.defenderId) ?: error("monster ${battle.defenderId} is gone")

@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository
 import java.sql.ResultSet
 import java.util.UUID
 import kotlin.jvm.optionals.getOrNull
+import kotlin.time.Duration
 
 @Repository
 @Profile("postgres")
@@ -48,20 +49,24 @@ class JdbcBattleRepository(
         }
 
     // SKIP LOCKED: concurrent workers each grab a different row instead of waiting on the same one.
-    override suspend fun claimNext(): Battle? =
+    // A re-claimed battle starts over (empty log). make_interval: pgjdbc can't bind a Duration, so pass seconds.
+    override suspend fun claimNext(staleAfter: Duration): Battle? =
         withContext(Dispatchers.IO) {
             jdbc
                 .sql(
                     """
-                    UPDATE battles SET status = 'FIGHTING'
+                    UPDATE battles SET status = 'FIGHTING', claimed_at = now(), log = '{}', winner_id = NULL
                     WHERE id = (
-                        SELECT id FROM battles WHERE status = 'QUEUED'
+                        SELECT id FROM battles
+                        WHERE status = 'QUEUED'
+                           OR (status = 'FIGHTING' AND claimed_at < now() - make_interval(secs => :staleSeconds))
                         ORDER BY queued_at LIMIT 1
                         FOR UPDATE SKIP LOCKED
                     )
                     RETURNING *
                     """,
-                ).query { rs, _ -> rs.toBattle() }
+                ).param("staleSeconds", staleAfter.inWholeSeconds.toDouble())
+                .query { rs, _ -> rs.toBattle() }
                 .optional()
                 .getOrNull()
         }

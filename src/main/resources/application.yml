@@ -17,6 +17,7 @@ app:
     turn-delay: 300ms
     poll-interval: 500ms
     max-battle-duration: 2m
+    lease: 5m
 management:
   endpoints:
     web:

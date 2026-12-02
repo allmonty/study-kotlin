@@ -16,13 +16,16 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection
 import org.springframework.context.ApplicationContext
+import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.context.ActiveProfiles
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import org.testcontainers.postgresql.PostgreSQLContainer
 import kotlin.random.Random
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 
 /** The api role alone, on Postgres: no worker runs, so the test controls every claim. */
 @SpringBootTest
@@ -32,8 +35,11 @@ class PostgresAdaptersTest(
     @Autowired private val monsters: MonsterRepository,
     @Autowired private val battles: BattleRepository,
     @Autowired private val context: ApplicationContext,
+    @Autowired private val jdbc: JdbcClient,
 ) {
     companion object {
+        val LEASE = 5.minutes
+
         @Container
         @ServiceConnection
         @JvmStatic
@@ -61,11 +67,29 @@ class PostgresAdaptersTest(
 
             val claimed =
                 List(8) {
-                    async(Dispatchers.IO) { buildList { while (true) add(battles.claimNext()?.id ?: break) } }
+                    async(Dispatchers.IO) { buildList { while (true) add(battles.claimNext(LEASE)?.id ?: break) } }
                 }.awaitAll().flatten()
 
             assertEquals(claimed.size, claimed.toSet().size, "a battle was claimed twice")
             assertTrue(claimed.toSet().containsAll(queued))
+        }
+
+    @Test
+    fun `a battle whose lease ran out can be claimed again`() =
+        runBlocking {
+            val (a, b) = Monster.spawn(MonsterName("Ember")) to Monster.spawn(MonsterName("Tide"))
+            val stale = Battle.queue(a.id, b.id).also { battles.save(it) }
+            assertEquals(stale.id, battles.claimNext(LEASE)?.id)
+            assertNull(battles.claimNext(LEASE), "a fresh claim must not be taken over")
+
+            // Pretend the worker that claimed it crashed ten minutes ago.
+            jdbc
+                .sql(
+                    "UPDATE battles SET claimed_at = now() - interval '10 minutes' WHERE id = :id",
+                ).param("id", stale.id.value)
+                .update()
+
+            assertEquals(stale.id, battles.claimNext(LEASE)?.id)
         }
 
     @Test

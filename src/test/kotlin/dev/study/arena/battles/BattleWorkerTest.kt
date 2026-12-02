@@ -41,6 +41,7 @@ class BattleWorkerTest {
             turnDelay = Duration.ofMillis(TURN_MS),
             pollInterval = Duration.ofMillis(POLL_MS),
             maxBattleDuration = Duration.ofMinutes(1),
+            lease = Duration.ofMinutes(5),
         )
     private val seed = 7
 
@@ -54,9 +55,9 @@ class BattleWorkerTest {
         private val real: BattleRepository,
         private var failuresLeft: Int,
     ) : BattleRepository by real {
-        override suspend fun claimNext(): Battle? {
+        override suspend fun claimNext(staleAfter: kotlin.time.Duration): Battle? {
             if (failuresLeft-- > 0) error("database unavailable")
-            return real.claimNext()
+            return real.claimNext(staleAfter)
         }
     }
 
