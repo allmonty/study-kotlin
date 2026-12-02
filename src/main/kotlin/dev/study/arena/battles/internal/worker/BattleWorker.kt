@@ -8,6 +8,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
@@ -19,6 +20,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.supervisorScope
 import org.slf4j.LoggerFactory
 import org.springframework.context.SmartLifecycle
 import org.springframework.context.annotation.Profile
@@ -36,6 +38,8 @@ class BattleWorker(
     private val battles: BattleRepository,
     private val monsters: Monsters,
     private val properties: ArenaProperties,
+    // Default argument: Spring has no Random bean, so it uses the default; tests pass a seeded one.
+    private val random: Random = Random.Default,
 ) : SmartLifecycle {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -46,7 +50,7 @@ class BattleWorker(
 
     override fun start() {
         running = true
-        repeat(properties.concurrency) { n -> scope.launch(CoroutineName("fighter-$n")) { fightLoop() } }
+        launchIn(scope)
         log.info("battle worker started with {} fighters", properties.concurrency)
     }
 
@@ -57,6 +61,15 @@ class BattleWorker(
     }
 
     override fun isRunning() = running
+
+    /** Launches the fighters as children of [scope]. Tests pass `runTest`'s `backgroundScope` to control time. */
+    fun launchIn(scope: CoroutineScope): Job =
+        scope.launch {
+            // supervisorScope: a failing fighter does not cancel the others (a plain launch parent would).
+            supervisorScope {
+                repeat(properties.concurrency) { n -> launch(CoroutineName("fighter-$n")) { fightLoop() } }
+            }
+        }
 
     private suspend fun fightLoop() {
         while (currentCoroutineContext().isActive) {
@@ -89,7 +102,7 @@ class BattleWorker(
         // Sequence can't suspend between items; turning it into a Flow can.
         val events =
             BattleEngine
-                .fight(challenger, defender, Random.Default)
+                .fight(challenger, defender, random)
                 .asFlow()
                 .onEach { delay(turnDelay) }
                 .toList()

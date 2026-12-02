@@ -82,3 +82,9 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Done: a Kotlin-specialist review and a senior-learner review (subagents, not committed); plan written and approved (all phases; advanced features as exercises).
 - Next: task 1, make the worker testable with runTest.
 - Blocked: none
+
+## 2026-12-02 — learning-improvements: task 1 testable worker
+- Done: `BattleWorker.launchIn(scope)` with `supervisorScope`; injected `Random` (a Kotlin default arg, which Spring respects); `kotlinx-coroutines-test`; `BattleWorkerTest` on virtual time; the old Spring test renamed `BattleWorkerSmokeTest`.
+- Decided: test through `launchIn(backgroundScope)` rather than injecting a dispatcher into `start()`; `runBlocking` in `stop()` would deadlock on a test dispatcher.
+- Next: task 2, survive claim failures.
+- Blocked: none

@@ -220,11 +220,15 @@ This is the file to study twice.
 class BattleWorker(...) : SmartLifecycle {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineName("battle-worker"))
 
-    override fun start() {
-        repeat(properties.concurrency) { n -> scope.launch(CoroutineName("fighter-$n")) { fightLoop() } }
-    }
+    override fun start() { launchIn(scope) }
     override fun stop() { runBlocking { scope.coroutineContext.job.cancelAndJoin() } }
+
+    fun launchIn(scope: CoroutineScope): Job = scope.launch {
+        supervisorScope { repeat(properties.concurrency) { n -> launch(CoroutineName("fighter-$n")) { fightLoop() } } }
+    }
 ```
+
+`launchIn` takes the scope as a parameter. Spring passes the worker's own scope, while `BattleWorkerTest` passes `runTest`'s `backgroundScope`, whose scheduler runs on **virtual time**: a battle at 300 ms per turn finishes instantly, and the test asserts the exact millisecond it ends. That's the standard way to test coroutine code: inject the scope (or dispatcher) and the randomness, never sleep.
 
 **Coroutines vs BEAM processes vs threads.** A coroutine is a suspendable computation. `suspend fun` compiles into a state machine (continuation-passing style), so when it hits `delay` or I/O it *returns its thread to the pool* and resumes later, possibly on a different thread. Thousands are cheap, like BEAM processes. The differences from Elixir:
 
@@ -235,7 +239,7 @@ class BattleWorker(...) : SmartLifecycle {
 | Failure | links/monitors, supervisors restart | **structured concurrency**: a child failure cancels the parent scope, no restarts |
 | Messaging | mailboxes | `Channel`, `Flow`, or shared state + `Mutex` |
 
-**Structured concurrency** is the key idea. Every coroutine is launched *in a scope*, and a scope can't finish until its children finish. Cancelling a scope cancels every child (`stop()` → `cancelAndJoin()`). In the default policy, if a child throws, the parent and all siblings are cancelled. `SupervisorJob` changes that: siblings survive a failing child. That's the closest thing to a `:one_for_one` supervisor, except nothing restarts. That's why `fightSafely` catches per-battle errors itself.
+**Structured concurrency** is the key idea. Every coroutine is launched *in a scope*, and a scope can't finish until its children finish. Cancelling a scope cancels every child (`stop()` → `cancelAndJoin()`). In the default policy, if a child throws, the parent and all siblings are cancelled. `SupervisorJob` (on a scope) and `supervisorScope { }` (inside a coroutine) change that: siblings survive a failing child. That's the closest thing to a `:one_for_one` supervisor, except nothing restarts. That's why `fightSafely` catches per-battle errors itself.
 
 **`CoroutineContext` is a map you `+` together**: a `Job` (lifecycle), a `Dispatcher` (which threads), a `CoroutineName` (shows up in logs as `@fighter-2`, see the compose logs). `Dispatchers.Default` is sized for CPU work; `Dispatchers.IO` is an elastic pool for blocking calls.
 
