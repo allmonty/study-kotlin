@@ -42,7 +42,7 @@ class PostgresAdaptersTest(
 
     @Test
     fun `monsters and finished battles round-trip through postgres`() =
-        runBlocking {
+        runBlocking<Unit> {
             val (a, b) = Monster.spawn(MonsterName("Ember")) to Monster.spawn(MonsterName("Tide"))
             monsters.save(a)
             monsters.save(b)
@@ -51,6 +51,7 @@ class PostgresAdaptersTest(
             val battle = BattleEngine.fight(a, b, Random(1)).fold(Battle.queue(a.id, b.id), Battle::record)
             battles.save(battle)
             assertEquals(battle, battles.find(battle.id))
+            battle.winnerId?.let { assertEquals(1, battles.winsPerMonster()[it]) }
         }
 
     @Test

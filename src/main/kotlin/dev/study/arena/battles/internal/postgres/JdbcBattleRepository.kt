@@ -65,6 +65,15 @@ class JdbcBattleRepository(
                 .optional()
                 .getOrNull()
         }
+
+    override suspend fun winsPerMonster(): Map<MonsterId, Int> =
+        withContext(Dispatchers.IO) {
+            jdbc
+                .sql("SELECT winner_id, count(*) AS wins FROM battles WHERE winner_id IS NOT NULL GROUP BY winner_id")
+                .query { rs, _ -> MonsterId(rs.uuid("winner_id")) to rs.getInt("wins") }
+                .list()
+                .toMap()
+        }
 }
 
 // The JDK's ResultSet has no nullability annotations, so every getter returns a platform type: check at the edge.

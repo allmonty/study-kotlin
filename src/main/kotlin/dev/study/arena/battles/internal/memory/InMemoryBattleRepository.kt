@@ -4,6 +4,7 @@ import dev.study.arena.battles.internal.BattleRepository
 import dev.study.arena.battles.internal.domain.Battle
 import dev.study.arena.battles.internal.domain.BattleId
 import dev.study.arena.battles.internal.domain.BattleStatus
+import dev.study.arena.monsters.MonsterId
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.springframework.context.annotation.Profile
@@ -31,4 +32,12 @@ class InMemoryBattleRepository : BattleRepository {
                 ?.copy(status = BattleStatus.FIGHTING)
                 ?.also { battles[it.id] = it }
         }
+
+    // groupingBy + eachCount is Clojure's `frequencies`.
+    override suspend fun winsPerMonster(): Map<MonsterId, Int> =
+        battles.values
+            .mapNotNull {
+                it.winnerId
+            }.groupingBy { it }
+            .eachCount()
 }

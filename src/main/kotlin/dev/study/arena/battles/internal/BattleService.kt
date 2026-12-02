@@ -1,5 +1,6 @@
 package dev.study.arena.battles.internal
 
+import dev.study.arena.battles.Battles
 import dev.study.arena.battles.internal.domain.Battle
 import dev.study.arena.battles.internal.domain.BattleId
 import dev.study.arena.monsters.MonsterId
@@ -26,7 +27,7 @@ sealed interface QueueResult {
 class BattleService(
     private val battles: BattleRepository,
     private val monsters: Monsters,
-) {
+) : Battles {
     suspend fun queue(
         challengerId: MonsterId,
         defenderId: MonsterId,
@@ -52,4 +53,6 @@ class BattleService(
         }
 
     suspend fun find(id: BattleId): Battle? = battles.find(id)
+
+    override suspend fun winsPerMonster(): Map<MonsterId, Int> = battles.winsPerMonster()
 }

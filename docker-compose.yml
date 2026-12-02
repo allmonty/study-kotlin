@@ -27,6 +27,17 @@ services:
       postgres:
         condition: service_healthy
 
+  leaderboard:
+    image: battle-arena:latest
+    environment:
+      SPRING_PROFILES_ACTIVE: leaderboard,postgres
+      DATABASE_URL: jdbc:postgresql://postgres:5432/arena
+    ports:
+      - "8090:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   worker:
     image: battle-arena:latest
     environment:
