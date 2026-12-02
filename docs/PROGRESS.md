@@ -98,3 +98,9 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Done: a fighter cancelled mid-battle saves `battle.requeue()` under `NonCancellable`; `start()` creates a fresh scope and `isRunning` reflects it. Both tests failed first. The restart test runs on real (zero-delay) time because Spring's lifecycle uses real dispatchers.
 - Next: task 4, failed battles become FAILED.
 - Blocked: none
+
+## 2026-12-02 — learning-improvements: task 4 FAILED battles
+- Done: `BattleStatus.FAILED`, `Battle.fail(reason)` appends the reason to the log; the worker saves it when a battle throws (test failed first). The loop guard now wraps the whole step (claim + fight + failure save) instead of only the claim, so a failing save can't kill the fighter either.
+- Decided: no retry count; a failed battle needs a human. The status column is plain text, so no migration.
+- Next: task 5, problem details.
+- Blocked: none

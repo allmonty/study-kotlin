@@ -248,26 +248,21 @@ class BattleWorker(...) : SmartLifecycle {
 ```kotlin
     private suspend fun fightLoop() {
         while (currentCoroutineContext().isActive) {
-            val battle = claimOrNull()
-            if (battle == null) { delay(properties.pollInterval.toKotlinDuration()); continue }
-            fightSafely(battle)
+            try {
+                val battle = battles.claimNext()
+                if (battle == null) delay(pollInterval) else fightSafely(battle)
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()   // rethrows if *this* coroutine is being cancelled
+                log.warn("worker step failed; retrying after the poll interval", e)
+                delay(pollInterval)
+            }
         }
     }
 ```
 
 **Cancellation is cooperative.** `cancel()` doesn't kill anything; it sets a flag and makes the *next suspension point* (`delay`, `claimNext`) throw `CancellationException`. A loop that never suspends can't be cancelled. That's why the loop checks `isActive` and always suspends.
 
-```kotlin
-    private suspend fun claimOrNull(): Battle? =
-        try { battles.claimNext() }
-        catch (e: Exception) {
-            currentCoroutineContext().ensureActive()   // rethrows if *this* coroutine is being cancelled
-            log.warn("claiming a battle failed; retrying after the poll interval", e)
-            null
-        }
-```
-
-**Nothing restarts a coroutine, so guard every loop step.** Before this guard, a single database blip in `claimNext()` escaped the loop and ended the fighter for good, while the app still reported healthy. `BattleWorkerTest` checks this with a repository whose first claim fails.
+**Nothing restarts a coroutine, so guard every loop step.** Without this guard, a single database blip in `claimNext()` would escape the loop and end the fighter for good, while the app still reported healthy. `BattleWorkerTest` checks this with a repository whose first claim fails.
 
 **The classic coroutine bug:** `catch (e: Exception)` and `runCatching {}` also catch `CancellationException`, which can turn "please stop" into "log and keep going". The modern idiom is `ensureActive()` in the catch block. It rethrows only when *your* coroutine is cancelled, so a `TimeoutCancellationException` from an inner `withTimeout` is still handled as an ordinary failure.
 
@@ -291,6 +286,7 @@ class BattleWorker(...) : SmartLifecycle {
                 throw e
             }
             log.error("battle {} failed", battle.id, e)
+            battles.save(battle.fail(e.message ?: e.javaClass.simpleName))
         }
 ```
 

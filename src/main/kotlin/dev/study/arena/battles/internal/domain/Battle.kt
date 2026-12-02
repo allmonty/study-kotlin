@@ -14,7 +14,7 @@ value class BattleId(
     }
 }
 
-enum class BattleStatus { QUEUED, FIGHTING, FINISHED }
+enum class BattleStatus { QUEUED, FIGHTING, FINISHED, FAILED }
 
 /** Immutable: every state change returns a new copy, so a Battle can be shared across coroutines safely. */
 data class Battle(
@@ -34,6 +34,13 @@ data class Battle(
             status = BattleStatus.FINISHED,
             log = events.map(BattleEvent::narrate),
             winnerId = (events.lastOrNull() as? BattleEvent.Knockout)?.winner?.id,
+        )
+
+    fun fail(reason: String): Battle =
+        copy(
+            status = BattleStatus.FAILED,
+            log =
+                log + "The battle was called off: $reason",
         )
 
     fun requeue(): Battle = copy(status = BattleStatus.QUEUED, log = emptyList(), winnerId = null)

@@ -8,6 +8,7 @@ import dev.study.arena.battles.internal.memory.InMemoryBattleRepository
 import dev.study.arena.battles.internal.worker.ArenaProperties
 import dev.study.arena.battles.internal.worker.BattleWorker
 import dev.study.arena.monsters.Monster
+import dev.study.arena.monsters.MonsterId
 import dev.study.arena.monsters.internal.MonsterService
 import dev.study.arena.monsters.internal.memory.InMemoryMonsterRepository
 import kotlinx.coroutines.cancelAndJoin
@@ -86,6 +87,15 @@ class BattleWorkerTest {
 
             assertEquals(BattleStatus.QUEUED, statusAfter(battle, 0))
             assertEquals(BattleStatus.FINISHED, statusAfter(battle, POLL_MS + events * TURN_MS))
+        }
+
+    @Test
+    fun `a battle that cannot be fought ends as FAILED`() =
+        runTest {
+            val orphan = Battle.queue(MonsterId.random(), MonsterId.random()).also { battles.save(it) }
+            worker().launchIn(backgroundScope)
+
+            assertEquals(BattleStatus.FAILED, statusAfter(orphan, 0))
         }
 
     @Test

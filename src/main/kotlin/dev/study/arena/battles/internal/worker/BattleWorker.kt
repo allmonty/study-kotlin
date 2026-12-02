@@ -72,28 +72,22 @@ class BattleWorker(
             }
         }
 
+    // Catching Exception also catches CancellationException. ensureActive() rethrows when *we* are being
+    // cancelled, so shutdown still works, while any other failure (e.g. the database is down) is retried.
+    @Suppress("TooGenericExceptionCaught") // nothing restarts a coroutine, so no single step may end the loop
     private suspend fun fightLoop() {
+        val pollInterval = properties.pollInterval.toKotlinDuration()
         while (currentCoroutineContext().isActive) {
-            val battle = claimOrNull()
-            if (battle == null) {
-                delay(properties.pollInterval.toKotlinDuration())
-                continue
+            try {
+                val battle = battles.claimNext()
+                if (battle == null) delay(pollInterval) else fightSafely(battle)
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
+                log.warn("worker step failed; retrying after the poll interval", e)
+                delay(pollInterval)
             }
-            fightSafely(battle)
         }
     }
-
-    // Catching Exception also catches CancellationException. ensureActive() rethrows when *we* are being
-    // cancelled, so shutdown still works, while any other failure is handled.
-    @Suppress("TooGenericExceptionCaught") // a broken claim must not kill the fighter loop
-    private suspend fun claimOrNull(): Battle? =
-        try {
-            battles.claimNext()
-        } catch (e: Exception) {
-            currentCoroutineContext().ensureActive()
-            log.warn("claiming a battle failed; retrying after the poll interval", e)
-            null
-        }
 
     @Suppress("TooGenericExceptionCaught") // one broken battle must not kill the fighter loop
     private suspend fun fightSafely(battle: Battle) {
@@ -107,6 +101,7 @@ class BattleWorker(
                 throw e
             }
             log.error("battle {} failed", battle.id, e)
+            battles.save(battle.fail(e.message ?: e.javaClass.simpleName))
         }
     }
 
