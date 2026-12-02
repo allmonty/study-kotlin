@@ -246,7 +246,7 @@ class BattleWorker(...) : SmartLifecycle {
 ```kotlin
     private suspend fun fightLoop() {
         while (currentCoroutineContext().isActive) {
-            val battle = battles.claimNext()
+            val battle = claimOrNull()
             if (battle == null) { delay(properties.pollInterval.toKotlinDuration()); continue }
             fightSafely(battle)
         }
@@ -256,12 +256,18 @@ class BattleWorker(...) : SmartLifecycle {
 **Cancellation is cooperative.** `cancel()` doesn't kill anything; it sets a flag and makes the *next suspension point* (`delay`, `claimNext`) throw `CancellationException`. A loop that never suspends can't be cancelled. That's why the loop checks `isActive` and always suspends.
 
 ```kotlin
-        } catch (e: CancellationException) {
-            throw e // never swallow cancellation, or shutdown hangs
-        } catch (e: Exception) { log.error(...) }
+    private suspend fun claimOrNull(): Battle? =
+        try { battles.claimNext() }
+        catch (e: Exception) {
+            currentCoroutineContext().ensureActive()   // rethrows if *this* coroutine is being cancelled
+            log.warn("claiming a battle failed; retrying after the poll interval", e)
+            null
+        }
 ```
 
-**The classic coroutine bug:** `catch (e: Exception)` and `runCatching {}` also catch `CancellationException`, which turns "please stop" into "log and keep looping". Always rethrow it.
+**Nothing restarts a coroutine, so guard every loop step.** Before this guard, a single database blip in `claimNext()` escaped the loop and ended the fighter for good, while the app still reported healthy. `BattleWorkerTest` checks this with a repository whose first claim fails.
+
+**The classic coroutine bug:** `catch (e: Exception)` and `runCatching {}` also catch `CancellationException`, which can turn "please stop" into "log and keep going". The modern idiom is `ensureActive()` in the catch block. It rethrows only when *your* coroutine is cancelled, so a `TimeoutCancellationException` from an inner `withTimeout` is still handled as an ordinary failure.
 
 ```kotlin
         val events = BattleEngine.fight(challenger, defender, Random.Default)

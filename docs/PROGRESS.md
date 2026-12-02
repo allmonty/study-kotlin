@@ -88,3 +88,8 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Decided: test through `launchIn(backgroundScope)` rather than injecting a dispatcher into `start()`; `runBlocking` in `stop()` would deadlock on a test dispatcher.
 - Next: task 2, survive claim failures.
 - Blocked: none
+
+## 2026-12-02 — learning-improvements: task 2 claim failures
+- Done: `claimOrNull()` catches, checks `ensureActive()`, logs, backs off; `fightSafely` uses the same idiom. The test uses a `by`-delegated flaky repository; it failed before the fix.
+- Next: task 3, requeue on shutdown + restartable worker.
+- Blocked: none

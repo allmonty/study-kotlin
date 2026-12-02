@@ -4,7 +4,6 @@ import dev.study.arena.battles.internal.BattleRepository
 import dev.study.arena.battles.internal.domain.Battle
 import dev.study.arena.battles.internal.domain.BattleEngine
 import dev.study.arena.monsters.Monsters
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -13,6 +12,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.toList
@@ -73,7 +73,7 @@ class BattleWorker(
 
     private suspend fun fightLoop() {
         while (currentCoroutineContext().isActive) {
-            val battle = battles.claimNext()
+            val battle = claimOrNull()
             if (battle == null) {
                 delay(properties.pollInterval.toKotlinDuration())
                 continue
@@ -82,13 +82,24 @@ class BattleWorker(
         }
     }
 
+    // Catching Exception also catches CancellationException. ensureActive() rethrows when *we* are being
+    // cancelled, so shutdown still works, while any other failure is handled.
+    @Suppress("TooGenericExceptionCaught") // a broken claim must not kill the fighter loop
+    private suspend fun claimOrNull(): Battle? =
+        try {
+            battles.claimNext()
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            log.warn("claiming a battle failed; retrying after the poll interval", e)
+            null
+        }
+
     @Suppress("TooGenericExceptionCaught") // one broken battle must not kill the fighter loop
     private suspend fun fightSafely(battle: Battle) {
         try {
             fight(battle)
-        } catch (e: CancellationException) {
-            throw e // never swallow cancellation, or shutdown hangs
         } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
             log.error("battle {} failed", battle.id, e)
         }
     }

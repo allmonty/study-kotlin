@@ -7,7 +7,7 @@ Roadmap: Learning improvements
 A senior Clojure/Elixir engineer can run, poke at, and *trust* the project: there are no doc/code mismatches, failures explain themselves, and the worker code is production-correct. They can also progress through graded exercises that have a clear finish line. Main stays small: optional features become exercises, not code in `main`.
 
 ## Acceptance criteria
-- [ ] AC1: a failing `claimNext()` (e.g. a DB blip) does not kill the fighters; they back off and continue (test).
+- [x] AC1: a failing `claimNext()` (e.g. a DB blip) does not kill the fighters; they back off and continue (test).
 - [ ] AC2: stopping a worker mid-battle puts the battle back to QUEUED; the worker can be started again after stop (test).
 - [ ] AC3: a battle that throws ends as FAILED instead of staying FIGHTING (test).
 - [x] AC4: the worker is unit-tested with `runTest` and virtual time: no real sleeps, fixed seed, no Spring context.
@@ -16,8 +16,8 @@ A senior Clojure/Elixir engineer can run, poke at, and *trust* the project: ther
 - [ ] AC7: while a battle is FIGHTING, `GET /battles/{id}` shows the log growing turn by turn.
 - [ ] AC8: every factual mismatch listed in both reviews is fixed in walkthrough.md / comparation.md / code comments.
 - [ ] AC9: `arena.http` plays a full battle without copying ids by hand; README has a "Start here" path and the run prerequisites.
-- [ ] AC10: `survival.md` covers Spring, Gradle-for-mix/deps.edn users, and a JVM glossary in ≤150 lines.
-- [ ] AC11: walkthrough §12 is a graded ladder: each level has a goal, files, a test that proves it, and a hint.
+- [x] AC10: `survival.md` covers Spring, Gradle-for-mix/deps.edn users, and a JVM glossary in ≤150 lines.
+- [x] AC11: walkthrough §12 is a graded ladder: each level has a goal, files, a test that proves it, and a hint.
 
 ## Out of scope
 - A CLI or web UI; Arrow, Kotest, MockK or Ktor in the build; Kotlin Notebooks; context parameters (still a preview feature).
@@ -31,7 +31,7 @@ Each task is one commit, test-first where it changes behaviour, with `scripts/ch
 
 **A. Correctness (worker and API)**
 - [x] 1. `refactor(worker)`: inject the scope/dispatcher and `Random`; add `kotlinx-coroutines-test`; a `runTest` unit test with virtual time; slim `BattleWorkerTest` to one smoke test. — verify: new unit test (S4, AC4)
-- [ ] 2. `fix(worker)`: claim failures back off, using the `catch (e: Exception) { ensureActive() }` idiom (replaces the double catch). — verify: a fake repo whose first claim throws (M1, N9, AC1)
+- [x] 2. `fix(worker)`: claim failures back off, using the `catch (e: Exception) { ensureActive() }` idiom (replaces the double catch). — verify: a fake repo whose first claim throws (M1, N9, AC1)
 - [ ] 3. `fix(worker)`: requeue the in-flight battle under `withContext(NonCancellable)` on stop; create the scope in `start()` so the worker can restart. — verify: `advanceTimeBy` mid-battle, stop, then QUEUED; then start/stop/start (M2, S2, AC2)
 - [ ] 4. `fix(worker)`: a battle that fails becomes FAILED. — verify: unit test (S3, AC3)
 - [ ] 5. `fix(api)`: enable problem details; assert `$.detail`. — verify: API tests (S1, AC5)

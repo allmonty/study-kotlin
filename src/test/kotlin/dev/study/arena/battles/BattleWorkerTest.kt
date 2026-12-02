@@ -1,5 +1,6 @@
 package dev.study.arena.battles
 
+import dev.study.arena.battles.internal.BattleRepository
 import dev.study.arena.battles.internal.domain.Battle
 import dev.study.arena.battles.internal.domain.BattleEngine
 import dev.study.arena.battles.internal.domain.BattleStatus
@@ -28,7 +29,19 @@ class BattleWorkerTest {
         ArenaProperties(1, turnDelay = Duration.ofMillis(TURN_MS), pollInterval = Duration.ofMillis(POLL_MS))
     private val seed = 7
 
-    private fun worker() = BattleWorker(battles, MonsterService(monsterRepository), properties, Random(seed))
+    private fun worker(repository: BattleRepository = battles) =
+        BattleWorker(repository, MonsterService(monsterRepository), properties, Random(seed))
+
+    /** `by real`: implement the interface by forwarding to `real`, overriding only what the test needs. */
+    private class FlakyClaims(
+        private val real: BattleRepository,
+        private var failuresLeft: Int,
+    ) : BattleRepository by real {
+        override suspend fun claimNext(): Battle? {
+            if (failuresLeft-- > 0) error("database unavailable")
+            return real.claimNext()
+        }
+    }
 
     private suspend fun queueBattle(): Pair<Battle, Int> {
         val (a, b) = Monster.spawn("Ember", Random(1)) to Monster.spawn("Tide", Random(2))
@@ -57,6 +70,16 @@ class BattleWorkerTest {
             assertEquals(BattleStatus.FIGHTING, statusAfter(battle, 0))
             assertEquals(BattleStatus.FIGHTING, statusAfter(battle, events * TURN_MS - 1))
             assertEquals(BattleStatus.FINISHED, statusAfter(battle, 1))
+        }
+
+    @Test
+    fun `a failing claim backs off instead of killing the fighter`() =
+        runTest {
+            val (battle, events) = queueBattle()
+            worker(FlakyClaims(battles, failuresLeft = 1)).launchIn(backgroundScope)
+
+            assertEquals(BattleStatus.QUEUED, statusAfter(battle, 0))
+            assertEquals(BattleStatus.FINISHED, statusAfter(battle, POLL_MS + events * TURN_MS))
         }
 
     private companion object {
