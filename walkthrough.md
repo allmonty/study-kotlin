@@ -420,7 +420,7 @@ override suspend fun claimNext(): Battle? = withContext(Dispatchers.IO) {
 
 ## 12. Exercise ladder
 
-Each level has a **goal**, the **files** to touch, a **proof** (the test you write first and watch fail), a **hint**, and what it **teaches**. The levels get harder, so do them in order. Work on a branch; `scripts/check.sh` green is your finish line. Reference solutions for levels 1–8 live on the `solution/NN-*` branches (e.g. `git diff main origin/solution/03-lease`). Each is one commit whose message explains the design, and each passes the gate. Try the level first.
+Each level has a **goal**, the **files** to touch, a **proof** (the test you write first and watch fail), a **hint**, and what it **teaches**. The levels get harder, so do them in order. Work on a branch; `scripts/check.sh` green is your finish line. Reference solutions for levels 1–8 live on the `solution/NN-*` branches (`git fetch`, then e.g. `git show origin/solution/03-lease`). Each is one commit whose message explains the design, and each passes the gate. Try the level first.
 
 ### Level 1: a fourth element (30 min)
 - **Goal:** add `EARTH` and keep the game fair: every element beats exactly one other and is beaten by exactly one other.
