@@ -7,7 +7,7 @@ A map, not a manual. Only what an agent can't work out from the code. Add a line
 ## Commands
 - Check (must be green before any commit or "done"): `scripts/check.sh`
 - Run one test: `./gradlew test --tests 'dev.study.arena.battles.BattleEngineTest'`
-- Run the app (in-memory, both roles): `SPRING_PROFILES_ACTIVE=api,worker ./gradlew bootRun`
+- Run the app (in-memory, both roles by default): `./gradlew bootRun`
 - Run split roles on Postgres: `docker compose up --build`
 - Auto-format: `./gradlew spotlessApply`
 

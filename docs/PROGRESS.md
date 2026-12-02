@@ -26,3 +26,9 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Done: Monster/Element/Stats public types in `monsters`; pure `BattleEngine` (lazy `sequence` of sealed `BattleEvent`s) + narration; unit tests for determinism, termination (500 seeds), speed order, element advantage.
 - Next: task 4, monsters API + memory adapter.
 - Blocked: none
+
+## 2026-12-02 — battle-arena: task 4 monsters API
+- Done: `Monsters` public API, `MonsterRepository` port, in-memory adapter, `MonsterController` (suspend, profile `api`); MockMvcTester API tests.
+- Decided: default profiles `api,worker` so a bare run plays both roles; ports are `suspend` so adapters can be non-blocking; ktlint/detekt line length aligned at 120 via .editorconfig.
+- Next: task 5, battles API.
+- Blocked: none

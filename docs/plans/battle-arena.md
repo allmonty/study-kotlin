@@ -7,7 +7,7 @@ Roadmap: Battle Arena MVP
 Players create monsters and queue battles over HTTP; workers fight the battles in the background and the turn-by-turn log can be read back. The `api` and `worker` roles run from one jar and scale on their own.
 
 ## Acceptance criteria
-- [ ] AC1: `POST /monsters {name}` creates a monster with random stats and an element; `GET /monsters/{id}` returns it, 404 if unknown; 400 on blank name.
+- [x] AC1: `POST /monsters {name}` creates a monster with random stats and an element; `GET /monsters/{id}` returns it, 404 if unknown; 400 on blank name.
 - [ ] AC2: `POST /battles {challengerId, defenderId}` returns 202 QUEUED; 400 if a monster doesn't exist or both are the same.
 - [ ] AC3: a worker fights a queued battle; `GET /battles/{id}` then shows FINISHED, the log and the winner.
 - [x] AC4: battle engine is deterministic for a seed, always ends, and applies element advantage.
@@ -27,7 +27,7 @@ See ADR 0001. Packages: `dev.study.arena.{monsters,battles}`, each with `interna
 - [x] 1. Bootstrap harness, ADR, plan — verify: files exist
 - [x] 2. Gradle + Spring Boot skeleton, check.sh — verify: `scripts/check.sh`
 - [x] 3. Pure battle engine — verify: unit tests
-- [ ] 4. Monsters API + memory adapter — verify: API test
+- [x] 4. Monsters API + memory adapter — verify: API test
 - [ ] 5. Battles API + memory adapter — verify: API test
 - [ ] 6. Coroutine battle worker — verify: test queued battle reaches FINISHED
 - [ ] 7. Module + hexagonal boundary tests — verify: ModularityTest, HexagonalTest

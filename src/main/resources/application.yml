@@ -1,9 +1,14 @@
 spring:
   application:
     name: battle-arena
+  profiles:
+    # Roles. Deployments set SPRING_PROFILES_ACTIVE=api or worker; locally a process plays both.
+    default: api,worker
   threads:
     virtual:
       enabled: true
+app:
+  storage: memory # memory | postgres
 management:
   endpoints:
     web:
