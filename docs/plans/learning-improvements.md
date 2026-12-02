@@ -62,7 +62,7 @@ Each task is one commit, test-first where it changes behaviour, with `scripts/ch
   - Gradle's SAM-with-receiver
 
   — verify: read-through against the code (AC8)
-- [ ] 15. `feat(dev)`: `arena.http`, `bootRun` with `-Dkotlinx.coroutines.debug`, the Postgres port published in compose. — verify: run the file end to end (P3, AC9)
+- [x] 15. `feat(dev)`: `arena.http`, `bootRun` with `-Dkotlinx.coroutines.debug`, the Postgres port published in compose. — verify: run the file end to end (P3, AC9)
 - [ ] 16. `docs(readme)`: a "Start here" path with time estimates, prerequisites (Node, Docker, the first-build size), `--rerun`, and debugging one role against compose. — verify: read-through (P8, P9, AC9)
 - [ ] 17. `docs`: `survival.md` (Spring in one page with Elixir analogies, a mix/deps.edn → Gradle table, a JVM glossary), linked from the README and the walkthrough. — verify: ≤150 lines, links resolve (P6, AC10)
 - [ ] 18. `docs(walkthrough)`: "Try it" boxes per section (each experiment run once to confirm it) and short Dart/Python bridges. — verify: every experiment was run (P7, P8)

@@ -85,6 +85,9 @@ configurations.matching { it.name == "detekt" }.configureEach {
     }
 }
 
+// Coroutine debug mode: thread names show the coroutine (`@fighter-2#5`) and stack traces get coroutine frames.
+tasks.bootRun { jvmArgs("-Dkotlinx.coroutines.debug") }
+
 // `./gradlew bootBuildImage` builds an OCI image with Cloud Native Buildpacks: no Dockerfile to maintain.
 tasks.bootBuildImage {
     imageName = "battle-arena:latest"

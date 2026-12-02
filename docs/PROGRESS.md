@@ -172,3 +172,9 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
   Earlier commits already fixed jsr305, Sequence vs Flow, cancellation and shutdown.
 - Next: task 15, arena.http + debug flag + compose port.
 - Blocked: none
+
+## 2026-12-02 — learning-improvements: task 15 playable front door
+- Done: `arena.http` (captures ids, polls the battle, shows a problem detail); `bootRun` runs with `-Dkotlinx.coroutines.debug`; compose publishes Postgres 5432. Verified with bootRun + curl: the log grew 1 → 4 → 6 lines while FIGHTING; the 400 body has `detail`.
+- Decided: no custom log pattern; Spring truncates thread names to 15 chars, and the walkthrough says so.
+- Next: task 16, README start-here and run notes.
+- Blocked: none

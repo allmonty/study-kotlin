@@ -1,0 +1,39 @@
+# Play the arena from IntelliJ's HTTP Client (or VS Code's REST Client): run the requests top to bottom.
+# Start the app first: ./gradlew bootRun   (or docker compose up; api replicas listen on 8080 and 8081)
+@host = http://localhost:8080
+
+### 1. Spawn a challenger: stats and element are rolled at random
+POST {{host}}/monsters
+Content-Type: application/json
+
+{"name": "Ember"}
+
+> {% client.global.set("challenger", response.body.id); %}
+
+### 2. Spawn a defender
+POST {{host}}/monsters
+Content-Type: application/json
+
+{"name": "Tide"}
+
+> {% client.global.set("defender", response.body.id); %}
+
+### 3. Queue a battle: 202 QUEUED, the worker picks it up
+POST {{host}}/battles
+Content-Type: application/json
+
+{"challengerId": "{{challenger}}", "defenderId": "{{defender}}"}
+
+> {% client.global.set("battle", response.body.id); %}
+
+### 4. Watch it: run this again every second or so, and the log grows one turn per 300 ms
+GET {{host}}/battles/{{battle}}
+
+### 5. Errors are RFC 9457 problem details: read "detail"
+POST {{host}}/battles
+Content-Type: application/json
+
+{"challengerId": "{{challenger}}", "defenderId": "{{challenger}}"}
+
+### 6. Health of this role
+GET {{host}}/actuator/health
