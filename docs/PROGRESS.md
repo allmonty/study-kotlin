@@ -193,3 +193,8 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Done: the stop-mid-battle test now uses a repository whose `save` suspends (`yield()`), like the JDBC adapter. Before, the in-memory save never suspended, so the test passed even without `NonCancellable`; now removing it fails the test (checked).
 - Next: task 18, Try-it boxes.
 - Blocked: none
+
+## 2026-12-02 — learning-improvements: task 18 Try-it boxes
+- Done: 7 Try-it experiments in the walkthrough (boxing script, sealed exhaustiveness, sequence laziness, sequential fan-out, NonCancellable, synchronized, SKIP LOCKED), each run once with the described result; Dart/Python bridges for data classes, sealed, null safety and coroutines/Flow; §0 points at arena.http.
+- Next: task 19, exercise ladder.
+- Blocked: none

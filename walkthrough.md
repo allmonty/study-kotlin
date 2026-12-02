@@ -2,11 +2,13 @@
 
 A guided reading of this repo for someone who already knows Clojure and Elixir. It skips syntax basics and stops where Kotlin does something you wouldn't expect from those languages, or from Java.
 
-Read it with the code open. Each section names a file, the Kotlin ideas it shows, and why they matter in a real codebase. New to Spring, Gradle or JVM terms (bean, profile, BOM, boxing, erasure)? Keep [survival.md](survival.md) open alongside.
+Read it with the code open. Each section names a file, the Kotlin ideas it shows, and why they matter in a real codebase. Most sections end with a **Try it** box: a small experiment whose result is described, so you can check your understanding (run file experiments on a copy, or `git restore` afterwards). For one-liners, use `kotlinc -e '...'`. Current `kotlinc` has no interactive REPL. New to Spring, Gradle or JVM terms (bean, profile, BOM, boxing, erasure)? Keep [survival.md](survival.md) open alongside.
 
 ---
 
 ## 0. Run it
+
+Easiest: run `./gradlew bootRun`, then the requests in [`arena.http`](arena.http). Or by hand:
 
 ```bash
 ./gradlew bootRun                         # one process, roles api+worker, in-memory storage
@@ -14,7 +16,7 @@ curl -s -XPOST localhost:8080/monsters -H 'content-type: application/json' -d '{
 curl -s -XPOST localhost:8080/monsters -H 'content-type: application/json' -d '{"name":"Tide"}'
 curl -s -XPOST localhost:8080/battles  -H 'content-type: application/json' \
      -d '{"challengerId":"<id1>","defenderId":"<id2>"}'          # 202 QUEUED
-curl -s localhost:8080/battles/<battleId>                         # FIGHTING… then FINISHED with the log
+curl -s localhost:8080/battles/<battleId>                         # FIGHTING with a growing log, then FINISHED
 
 ./gradlew bootBuildImage && docker compose up                     # postgres + 2 api + 2 worker replicas
 docker compose up --scale worker=5                                # scale only the battle simulation
@@ -77,6 +79,18 @@ data class Stats(val hp: Int, ...) { init { require(hp > 0 && ...) { "stats must
 
 **`companion object`** replaces Java's `static`. It's a real singleton object attached to the class: `Stats.roll(random)`, `Monster.spawn(name)`. Note `random: Random = Random.Default`: **default arguments** replace Java's overloads and builders. Combined with **named arguments** (`Monster(id = ..., name = ...)`), you seldom need a builder pattern.
 
+> **From Python/Dart:** a `data class` is a `@dataclass(frozen=True)`, or a Dart class with `==`/`copyWith` generated for you.
+>
+> **Try it: see boxing happen.** Save as `boxing.main.kts` and run `kotlinc -script boxing.main.kts`:
+> ```kotlin
+> @JvmInline value class MonsterId(val value: String)
+> val id = MonsterId("a")
+> val asAny: Any = id
+> println(asAny::class)            // class ...MonsterId: stored as Any, so it was boxed
+> println(listOf(id)[0]::class)    // same: generics box
+> println(id)                      // MonsterId(value=a)
+> ```
+
 ---
 
 ## 3. `battles/internal/domain/BattleEvent.kt`: sealed hierarchies
@@ -111,6 +125,10 @@ Four things happen here:
 3. **Guard conditions** (`is Hit if critical ->`, stable since Kotlin 2.2) add a condition to a branch, like Elixir's `when` in a function head. The plain `is Hit ->` after it catches the rest, and exhaustiveness is still checked.
 4. **Extension function.** `narrate` is declared *outside* the class, as `fun BattleEvent.narrate()`, yet called like a method: `event.narrate()`. It compiles to a static function `narrate(event)`, so it is **statically dispatched** and can't see private members. That makes it like a Clojure function in another namespace with method-call syntax, *not* like a protocol (no runtime dispatch). Use it to keep presentation out of the data type, as here, or to add helpers to types you don't own (`ResultSet.toMonster()` below). `private fun BattleEvent.Hit.aftermath()` shows it also works on a single subtype, kept private to the file.
 
+> **From Dart:** Dart 3's `sealed class` + exhaustive `switch` is the same idea.
+>
+> **Try it: let the compiler find every place to change.** Add `data class Heal(override val turn: Int) : BattleEvent` next to `Draw` and run `./gradlew compileKotlin`. You get exactly two errors, ``'when' expression must be exhaustive. Add the 'is Heal' branch``, in `narrate()` and in `Battle.record()`. That's the whole list of code that needs to learn about healing.
+
 ---
 
 ## 4. `battles/internal/domain/BattleEngine.kt`: lazy sequences and a pure core
@@ -141,6 +159,12 @@ object BattleEngine {
 - **`attacker = target.also { target = attacker }`** is the idiomatic swap. `also` runs a block with the value as `it` and returns the value unchanged. The five **scope functions** (`let`, `run`, `with`, `apply`, `also`) differ only in two ways: does the block see the value as `it` or as `this`, and does it return the value or the block's result. Use them sparingly. They're good for "do X then return this" and for null-guarded chains, and unreadable when nested.
 - **`var` vs `val`.** Locals can be mutable when it's clearer; the *data* (`Fighter`, `Monster`) stays immutable and changes through `copy(hp = ...)`. Idiomatic Kotlin is "immutable by default, local mutation allowed", unlike Clojure (immutable everywhere) or Elixir (rebinding only).
 
+> **Try it: watch laziness.**
+> ```bash
+> kotlinc -e 'val s = sequence { println("gen 1"); yield(1); println("gen 2"); yield(2) }; println(s.first())'
+> ```
+> It prints `gen 1` and `1`, and never `gen 2`: the generator stopped at the first `yield` because nobody asked for more.
+
 ---
 
 ## 5. `battles/internal/domain/Battle.kt`: an immutable aggregate
@@ -165,6 +189,8 @@ fun record(event: BattleEvent): Battle {
 ### Null safety (the feature you'll use the most)
 
 `MonsterId?` and `MonsterId` are *different types*. You can't call `.id` on a `Battle?` without handling null first, using `?.` (propagate null), `?:` (the *elvis* operator: default or bail), or a smart-cast `if (x != null)`. `!!` ("I swear it's not null") exists, and the codebase uses it **zero** times in main code. Treat it as a code smell. It's the main reason NPEs mostly disappear from Kotlin codebases. Compare `nil` punning in Clojure, where nil flows everywhere silently.
+
+> **From Dart:** `?.`, `??` (Kotlin's `?:`) and `!` (Kotlin's `!!`) are the same operators. Kotlin adds smart casts after checks, and platform types at the Java boundary (§10).
 
 ---
 
@@ -199,6 +225,8 @@ private suspend fun firstMissing(ids: List<MonsterId>): MonsterId? = coroutineSc
 - **Suspend calls inside lambdas.** `monsters.find(it)` is called inside `takeIf { }`. That's allowed because `takeIf` is an **`inline` function**: its lambda is pasted into the caller at compile time, so it runs inside the coroutine. The same mechanism allows non-local `return` from inside `forEach`. Most `Iterable` operators in the stdlib are `inline`, which is also why they don't allocate lambda objects. (`async { }` is different: its lambda is itself a `suspend` lambda.)
 - **No `vararg` of a value class.** `firstMissing(vararg ids: MonsterId)` doesn't compile ("prohibited vararg parameter type"), hence the `List`.
 - **`monsters: Monsters`**: `battles` depends on the *public interface* of the `monsters` module, never on `MonsterRepository`. Spring injects `MonsterService`, which implements it. This is the only coupling between the modules.
+
+> **Try it: make the fan-out sequential.** Replace the `coroutineScope { ... }` body of `firstMissing` with `ids.firstOrNull { monsters.find(it) == null }` and run `./gradlew test --tests '*BattleServiceTest'`. It fails with `expected: <100> but was: <200>`: on the virtual clock, two lookups now take twice as long.
 
 ---
 
@@ -322,6 +350,10 @@ class BattleWorker(...) : SmartLifecycle {
 
 > **Coroutines vs virtual threads.** `application.yml` also sets `spring.threads.virtual.enabled: true`, so Tomcat serves each request on a JVM virtual thread (Project Loom). Virtual threads make *blocking* code cheap. Coroutines add *structure*: scopes, cancellation, `Flow`. They don't stack the way you might assume, though. Spring starts a `suspend` handler with `Dispatchers.Unconfined`, and after the first `withContext(Dispatchers.IO)` the coroutine runs on platform IO threads, so the virtual thread only runs the start of the request. For MVC + JDBC, plain blocking `fun` handlers on virtual threads are simpler and scale as well. `suspend` pays off when you fan out (`BattleService`'s concurrent lookups), cancel, or stream. This project uses `suspend` throughout so you can learn it; in a Kotlin shop you'll meet both styles.
 
+> **From Python asyncio / Dart:** there's no `await` keyword. Calling a `suspend fun` waits for it implicitly; you write `async { }` + `await()` only when you *want* concurrency. `coroutineScope { }` is Python's `asyncio.TaskGroup`. A `Flow` is like an async generator or a Dart `Stream`, but cold: nothing runs until someone collects it, and each collector runs it again.
+>
+> **Try it: drop `NonCancellable`.** In `fightSafely`, replace `withContext(NonCancellable) { battles.save(battle.requeue()) }` with a plain `battles.save(battle.requeue())` and run `./gradlew test --tests '*BattleWorkerTest'`. The test `stopping mid-battle hands the battle back to the queue` fails: in a cancelled coroutine, a save that really suspends (as JDBC does) throws instead of running.
+
 ---
 
 ## 9. `battles/internal/memory/InMemoryBattleRepository.kt`: `Mutex`, not `synchronized`
@@ -336,6 +368,14 @@ override suspend fun claimNext(): Battle? = claimLock.withLock {
 `kotlinx.coroutines.sync.Mutex` **suspends** a waiting coroutine instead of blocking its thread. You can't even wrap a `suspend` call in `synchronized`: the compiler rejects it ("the 'delay' suspension point is inside a critical section"), because the coroutine could resume on another thread while "holding" the monitor. The `?.copy(...)?.also {...}` chain reads as "if there's a queued battle, mark it fighting, store it, return it".
 
 `StorageGuard.kt` explains why this adapter only works when `api` and `worker` share one JVM, and refuses to boot otherwise. That's `check()` in an `init` block, failing fast at startup.
+
+> **Try it: the compiler guards `synchronized`.** With the coroutines jar from the Gradle cache on the classpath (`find ~/.gradle -name 'kotlinx-coroutines-core-jvm-*.jar'`), compile:
+> ```kotlin
+> import kotlinx.coroutines.*
+> val lock = Any()
+> suspend fun f() { synchronized(lock) { delay(1) } }
+> ```
+> `kotlinc -cp <that jar> sync.kt` fails with `the 'delay' suspension point is inside a critical section`.
 
 ---
 
@@ -359,6 +399,8 @@ override suspend fun claimNext(): Battle? = withContext(Dispatchers.IO) {
 - **`inline fun <reified E : Enum<E>> ResultSet.enum(column: String): E = enumValueOf(...)`** reads any enum column: `element = enum("element")`, `status = enum("status")`, with the type inferred from the target. Normally type arguments are erased at runtime, so a generic function can't ask "which enum is `E`?". `inline` + `reified` copies the function body into each call site with the real type filled in. This is how `runApplication<ArenaApplication>()` and `assertIs<Knockout>()` work too.
 - **`.optional().getOrNull()`** (`kotlin.jvm.optionals`) turns a Java `Optional` into a Kotlin nullable: Kotlin code uses `T?`, not `Optional<T>`.
 - **`(getArray("log").array as Array<*>).map { it as String }`**: generics are erased on the JVM. `as Array<String>` would be an *unchecked cast* warning, and `allWarningsAsErrors` would fail the build. Casting each element is the honest version.
+
+> **Try it: break the queue.** Delete `FOR UPDATE SKIP LOCKED` from `claimNext` and run `./gradlew test --tests '*PostgresAdaptersTest'` (Docker running). `concurrent claimers never get the same battle` fails: without the lock, two claimers can grab the same row.
 
 ---
 
