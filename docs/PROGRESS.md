@@ -142,3 +142,8 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Decided: one-line helper copied per adapter rather than a shared module (no cross-module coupling for one line).
 - Next: task 12, Attack sub-interface + when guard.
 - Blocked: none
+
+## 2026-12-02 — learning-improvements: task 12 Attack + when guard
+- Done: a nested sealed `BattleEvent.Attack` (Hit, Miss); `strike` returns `Attack`; `narrate` uses an `is Hit if critical` guard with its own phrasing; `NarrationTest` (the critical case failed first); the engine test's cast chain is replaced by `assertIs<Attack>`.
+- Next: task 13, live log per turn.
+- Blocked: none

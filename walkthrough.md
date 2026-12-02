@@ -84,29 +84,32 @@ data class Stats(val hp: Int, ...) { init { require(hp > 0 && ...) { "stats must
 ```kotlin
 sealed interface BattleEvent {
     val turn: Int
-    data class Hit(...) : BattleEvent
-    data class Miss(...) : BattleEvent
+    sealed interface Attack : BattleEvent { val attacker: Monster; val defender: Monster }
+    data class Hit(...) : Attack
+    data class Miss(...) : Attack
     data class Knockout(...) : BattleEvent
     data class Draw(override val turn: Int) : BattleEvent
 }
 ```
 
-**`sealed`** means every subtype is known at compile time (same package and module). It is Kotlin's algebraic data type, the closest thing to Elixir's tagged tuples `{:hit, ...} | {:miss, ...}`, but checked. Then:
+**`sealed`** means every subtype is known at compile time (same package and module). It is Kotlin's algebraic data type, the closest thing to Elixir's tagged tuples `{:hit, ...} | {:miss, ...}`, but checked. Sealed hierarchies can **nest**: `Attack` groups the two events where one monster swings at another, so code that only cares about "who attacked?" writes `assertIs<BattleEvent.Attack>(event).attacker` (`BattleEngineTest`) instead of checking each case, and `BattleEngine.strike` can promise it returns an `Attack`. Then:
 
 ```kotlin
 fun BattleEvent.narrate(): String = when (this) {
-    is BattleEvent.Hit -> { ... "${attacker.name} hits ${defender.name} for $damage." ... }
+    is BattleEvent.Hit if critical -> "Turn $turn: ${attacker.name} lands a critical hit on ${defender.name} for $damage!..."
+    is BattleEvent.Hit -> "Turn $turn: ${attacker.name} hits ${defender.name} for $damage...."
     is BattleEvent.Miss -> ...
     is BattleEvent.Knockout -> ...
     is BattleEvent.Draw -> ...
 }
 ```
 
-Three things happen here:
+Four things happen here:
 
 1. **`when` as an expression** must be exhaustive over a sealed type. There's no `else`, so a new event type is a compile error here rather than a runtime `FunctionClauseError`.
 2. **Smart casts.** Inside `is BattleEvent.Hit ->`, `this` *is* a `Hit`, so `attacker` and `damage` are accessible with no cast. The compiler tracks the type through the check. This is the closest thing Kotlin has to function-head pattern matching. It doesn't destructure deeply like Elixir, but the type narrowing is checked.
-3. **Extension function.** `narrate` is declared *outside* the class, as `fun BattleEvent.narrate()`, yet called like a method: `event.narrate()`. It compiles to a static function `narrate(event)`, so it is **statically dispatched** and can't see private members. That makes it like a Clojure function in another namespace with method-call syntax, *not* like a protocol (no runtime dispatch). Use it to keep presentation out of the data type, as here, or to add helpers to types you don't own (`ResultSet.toMonster()` below).
+3. **Guard conditions** (`is Hit if critical ->`, stable since Kotlin 2.2) add a condition to a branch, like Elixir's `when` in a function head. The plain `is Hit ->` after it catches the rest, and exhaustiveness is still checked.
+4. **Extension function.** `narrate` is declared *outside* the class, as `fun BattleEvent.narrate()`, yet called like a method: `event.narrate()`. It compiles to a static function `narrate(event)`, so it is **statically dispatched** and can't see private members. That makes it like a Clojure function in another namespace with method-call syntax, *not* like a protocol (no runtime dispatch). Use it to keep presentation out of the data type, as here, or to add helpers to types you don't own (`ResultSet.toMonster()` below). `private fun BattleEvent.Hit.aftermath()` shows it also works on a single subtype, kept private to the file.
 
 ---
 

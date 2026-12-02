@@ -6,21 +6,27 @@ import dev.study.arena.monsters.Monster
 sealed interface BattleEvent {
     val turn: Int
 
+    /** A nested sealed level: every event where one monster swings at another. */
+    sealed interface Attack : BattleEvent {
+        val attacker: Monster
+        val defender: Monster
+    }
+
     data class Hit(
         override val turn: Int,
-        val attacker: Monster,
-        val defender: Monster,
+        override val attacker: Monster,
+        override val defender: Monster,
         val damage: Int,
         val critical: Boolean,
         val multiplier: Double,
         val hpLeft: Int,
-    ) : BattleEvent
+    ) : Attack
 
     data class Miss(
         override val turn: Int,
-        val attacker: Monster,
-        val defender: Monster,
-    ) : BattleEvent
+        override val attacker: Monster,
+        override val defender: Monster,
+    ) : Attack
 
     data class Knockout(
         override val turn: Int,
@@ -35,15 +41,13 @@ sealed interface BattleEvent {
 
 fun BattleEvent.narrate(): String =
     when (this) {
+        // Guard condition (Kotlin 2.2): the type check and an extra condition in one branch, like Elixir's `when`.
+        is BattleEvent.Hit if critical -> {
+            "Turn $turn: ${attacker.name} lands a critical hit on ${defender.name} for $damage!${aftermath()}"
+        }
+
         is BattleEvent.Hit -> {
-            val crit = if (critical) " Critical hit!" else ""
-            val effect =
-                when {
-                    multiplier > 1 -> " It's strong against ${defender.element}!"
-                    multiplier < 1 -> " ${defender.name} resists it."
-                    else -> ""
-                }
-            "Turn $turn: ${attacker.name} hits ${defender.name} for $damage.$crit$effect ${defender.name} has $hpLeft HP left."
+            "Turn $turn: ${attacker.name} hits ${defender.name} for $damage.${aftermath()}"
         }
 
         is BattleEvent.Miss -> {
@@ -58,3 +62,13 @@ fun BattleEvent.narrate(): String =
             "Turn $turn: both monsters are exhausted. It's a draw."
         }
     }
+
+private fun BattleEvent.Hit.aftermath(): String {
+    val effect =
+        when {
+            multiplier > 1 -> " It's strong against ${defender.element}!"
+            multiplier < 1 -> " ${defender.name} resists it."
+            else -> ""
+        }
+    return "$effect ${defender.name} has $hpLeft HP left."
+}

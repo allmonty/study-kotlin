@@ -51,8 +51,7 @@ class BattleEngineTest {
         val slow = monster("Slow", stats = Stats(100, 20, 20, speed = 1))
         val fast = monster("Fast", stats = Stats(100, 20, 20, speed = 99))
         val first = BattleEngine.fight(slow, fast, Random(1)).first()
-        val attacker = (first as? BattleEvent.Hit)?.attacker ?: (first as BattleEvent.Miss).attacker
-        assertEquals(fast, attacker)
+        assertEquals(fast, assertIs<BattleEvent.Attack>(first).attacker)
     }
 
     @Test

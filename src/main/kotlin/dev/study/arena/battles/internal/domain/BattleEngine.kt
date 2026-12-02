@@ -40,7 +40,7 @@ object BattleEngine {
         attacker: Fighter,
         target: Fighter,
         random: Random,
-    ): BattleEvent {
+    ): BattleEvent.Attack {
         val (a, d) = attacker.monster to target.monster
         if (random.nextDouble() < MISS_CHANCE) return BattleEvent.Miss(turn, a, d)
 
