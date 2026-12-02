@@ -9,6 +9,10 @@ spring:
       enabled: true
 app:
   storage: memory # memory | postgres
+  arena:
+    concurrency: 4
+    turn-delay: 300ms
+    poll-interval: 500ms
 management:
   endpoints:
     web:

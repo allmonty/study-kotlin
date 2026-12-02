@@ -38,3 +38,9 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Decided: expected failures are sealed result values, exceptions only at the HTTP edge. jscpd ignores import lines (separate commit).
 - Next: task 6, coroutine worker.
 - Blocked: none
+
+## 2026-12-02 — battle-arena: task 6 coroutine worker
+- Done: `claimNext` on the port (memory: coroutine `Mutex`), `ArenaProperties`, `BattleWorker` (SmartLifecycle, SupervisorJob scope, N fighter coroutines, Sequence→Flow with turn delay); test: 10 queued battles all finish.
+- Decided: a fixed pool of fighter loops instead of a Semaphore — same bound, simpler. Defaults live only in application.yml.
+- Next: task 7, boundary tests.
+- Blocked: none

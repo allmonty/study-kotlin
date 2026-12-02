@@ -8,8 +8,8 @@ Players create monsters and queue battles over HTTP; workers fight the battles i
 
 ## Acceptance criteria
 - [x] AC1: `POST /monsters {name}` creates a monster with random stats and an element; `GET /monsters/{id}` returns it, 404 if unknown; 400 on blank name.
-- [ ] AC2: `POST /battles {challengerId, defenderId}` returns 202 QUEUED; 400 if a monster doesn't exist or both are the same.
-- [ ] AC3: a worker fights a queued battle; `GET /battles/{id}` then shows FINISHED, the log and the winner.
+- [x] AC2: `POST /battles {challengerId, defenderId}` returns 202 QUEUED; 400 if a monster doesn't exist or both are the same.
+- [x] AC3: a worker fights a queued battle; `GET /battles/{id}` then shows FINISHED, the log and the winner.
 - [x] AC4: battle engine is deterministic for a seed, always ends, and applies element advantage.
 - [ ] AC5: `app.storage=memory|postgres` selects the adapters; memory refuses to start unless both roles run.
 - [ ] AC6: with Postgres, two workers never fight the same battle.
@@ -29,7 +29,7 @@ See ADR 0001. Packages: `dev.study.arena.{monsters,battles}`, each with `interna
 - [x] 3. Pure battle engine — verify: unit tests
 - [x] 4. Monsters API + memory adapter — verify: API test
 - [x] 5. Battles API + memory adapter — verify: API test
-- [ ] 6. Coroutine battle worker — verify: test queued battle reaches FINISHED
+- [x] 6. Coroutine battle worker — verify: test queued battle reaches FINISHED
 - [ ] 7. Module + hexagonal boundary tests — verify: ModularityTest, HexagonalTest
 - [ ] 8. Postgres adapters + memory guard — verify: Testcontainers, 2 workers × 20 battles
 - [ ] 9. Deploy roles (image + compose) — verify: `docker compose up` + curl

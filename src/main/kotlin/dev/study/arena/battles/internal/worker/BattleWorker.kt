@@ -1,0 +1,105 @@
+package dev.study.arena.battles.internal.worker
+
+import dev.study.arena.battles.internal.BattleRepository
+import dev.study.arena.battles.internal.domain.Battle
+import dev.study.arena.battles.internal.domain.BattleEngine
+import dev.study.arena.monsters.Monsters
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineName
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.slf4j.LoggerFactory
+import org.springframework.context.SmartLifecycle
+import org.springframework.context.annotation.Profile
+import org.springframework.stereotype.Component
+import kotlin.random.Random
+import kotlin.time.toKotlinDuration
+
+/**
+ * The `worker` role. Runs [ArenaProperties.concurrency] fighter coroutines that pull battles from the queue.
+ * Scale inside a process with `concurrency`, across processes by running more `worker` pods.
+ */
+@Component
+@Profile("worker")
+class BattleWorker(
+    private val battles: BattleRepository,
+    private val monsters: Monsters,
+    private val properties: ArenaProperties,
+) : SmartLifecycle {
+    private val log = LoggerFactory.getLogger(javaClass)
+
+    // SupervisorJob: one fighter failing does not cancel its siblings.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineName("battle-worker"))
+
+    @Volatile private var running = false
+
+    override fun start() {
+        running = true
+        repeat(properties.concurrency) { n -> scope.launch(CoroutineName("fighter-$n")) { fightLoop() } }
+        log.info("battle worker started with {} fighters", properties.concurrency)
+    }
+
+    override fun stop() {
+        running = false
+        // Structured concurrency: cancelling the parent job cancels every fighter; join waits for them to unwind.
+        runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+    }
+
+    override fun isRunning() = running
+
+    private suspend fun fightLoop() {
+        while (currentCoroutineContext().isActive) {
+            val battle = battles.claimNext()
+            if (battle == null) {
+                delay(properties.pollInterval.toKotlinDuration())
+                continue
+            }
+            fightSafely(battle)
+        }
+    }
+
+    @Suppress("TooGenericExceptionCaught") // one broken battle must not kill the fighter loop
+    private suspend fun fightSafely(battle: Battle) {
+        try {
+            fight(battle)
+        } catch (e: CancellationException) {
+            throw e // never swallow cancellation, or shutdown hangs
+        } catch (e: Exception) {
+            log.error("battle {} failed", battle.id, e)
+        }
+    }
+
+    // shortcut: a battle claimed by a worker that dies stays FIGHTING forever; add a lease + requeue when it matters.
+    private suspend fun fight(battle: Battle) {
+        val challenger = monsters.find(battle.challengerId) ?: error("monster ${battle.challengerId} is gone")
+        val defender = monsters.find(battle.defenderId) ?: error("monster ${battle.defenderId} is gone")
+        val turnDelay = properties.turnDelay.toKotlinDuration()
+
+        // Sequence can't suspend between items; turning it into a Flow can.
+        val events =
+            BattleEngine
+                .fight(challenger, defender, Random.Default)
+                .asFlow()
+                .onEach { delay(turnDelay) }
+                .toList()
+
+        battles.save(battle.finish(events))
+        log.info(
+            "{} finished battle {} in {} turns",
+            currentCoroutineContext()[CoroutineName]?.name,
+            battle.id,
+            events.last().turn,
+        )
+    }
+}
