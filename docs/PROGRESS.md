@@ -55,3 +55,9 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Decided: storage is a profile (`memory`/`postgres`), see plan Notes and ADR 0001. No cross-module foreign keys.
 - Next: task 9, deploy roles with docker compose.
 - Blocked: none
+
+## 2026-12-02 — battle-arena: flyway migrations (prep for task 9)
+- Done: `schema.sql` → Flyway `V1__create_monsters_and_battles.sql`; `spring.sql.init` removed.
+- Decided: replicas starting together raced on `schema.sql`; Flyway migrates under a lock.
+- Next: task 9.
+- Blocked: none

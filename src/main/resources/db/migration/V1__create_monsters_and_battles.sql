@@ -1,4 +1,4 @@
--- Idempotent: runs on every start of a process with the postgres profile.
+-- Flyway runs each migration once, under a lock, so many replicas can start at the same time.
 -- No foreign key from battles to monsters: modules own their tables and talk through code, not joins.
 CREATE TABLE IF NOT EXISTS monsters (
     id      uuid PRIMARY KEY,

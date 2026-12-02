@@ -34,6 +34,3 @@ spring:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/arena}
     username: ${DATABASE_USER:arena}
     password: ${DATABASE_PASSWORD:arena}
-  sql:
-    init:
-      mode: always
