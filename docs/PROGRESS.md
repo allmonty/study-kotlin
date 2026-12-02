@@ -130,3 +130,9 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Decided: `List` instead of `vararg` (a value-class vararg doesn't compile); `@OptIn` for the experimental `currentTime`.
 - Next: task 10, withTimeout per battle.
 - Blocked: none
+
+## 2026-12-02 — learning-improvements: task 10 battle timeout
+- Done: `app.arena.max-battle-duration` (2m); the fight runs in `withTimeout`; a timeout becomes FAILED with "it ran longer than …". Virtual-time test failed first.
+- Decided: the timeout gets its own reason because the exception's message differs between real and test dispatchers.
+- Next: task 11, JDBC mapper cleanup.
+- Blocked: none

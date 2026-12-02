@@ -21,6 +21,7 @@ import kotlinx.coroutines.withTimeout
 import java.time.Duration
 import kotlin.random.Random
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.time.Duration.Companion.milliseconds
@@ -34,11 +35,18 @@ class BattleWorkerTest {
     private val monsterRepository = InMemoryMonsterRepository()
     private val battles = InMemoryBattleRepository()
     private val properties =
-        ArenaProperties(1, turnDelay = Duration.ofMillis(TURN_MS), pollInterval = Duration.ofMillis(POLL_MS))
+        ArenaProperties(
+            concurrency = 1,
+            turnDelay = Duration.ofMillis(TURN_MS),
+            pollInterval = Duration.ofMillis(POLL_MS),
+            maxBattleDuration = Duration.ofMinutes(1),
+        )
     private val seed = 7
 
-    private fun worker(repository: BattleRepository = battles) =
-        BattleWorker(repository, MonsterService(monsterRepository), properties, Random(seed))
+    private fun worker(
+        repository: BattleRepository = battles,
+        properties: ArenaProperties = this.properties,
+    ) = BattleWorker(repository, MonsterService(monsterRepository), properties, Random(seed))
 
     /** `by real`: implement the interface by forwarding to `real`, overriding only what the test needs. */
     private class FlakyClaims(
@@ -100,6 +108,25 @@ class BattleWorkerTest {
         }
 
     @Test
+    fun `a battle that runs too long is called off as FAILED`() =
+        runTest {
+            val (battle, _) = queueBattle()
+            worker(
+                properties = properties.copy(maxBattleDuration = Duration.ofMillis(TURN_MS)),
+            ).launchIn(backgroundScope)
+
+            assertEquals(BattleStatus.FAILED, statusAfter(battle, TURN_MS))
+            assertContains(
+                battles
+                    .find(battle.id)
+                    ?.log
+                    .orEmpty()
+                    .last(),
+                "it ran longer than 300ms",
+            )
+        }
+
+    @Test
     fun `stopping mid-battle hands the battle back to the queue`() =
         runTest {
             val (battle, _) = queueBattle()
@@ -115,7 +142,7 @@ class BattleWorkerTest {
     fun `the worker fights again after a stop and start`() =
         runBlocking {
             // Spring's lifecycle uses real dispatchers, so this one test runs on real (but zero-delay) time.
-            val fast = ArenaProperties(1, turnDelay = Duration.ZERO, pollInterval = Duration.ofMillis(5))
+            val fast = properties.copy(turnDelay = Duration.ZERO, pollInterval = Duration.ofMillis(5))
             val worker = BattleWorker(battles, MonsterService(monsterRepository), fast, Random(seed))
             worker.start()
             worker.stop()

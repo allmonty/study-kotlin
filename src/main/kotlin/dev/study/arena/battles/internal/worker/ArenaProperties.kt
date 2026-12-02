@@ -12,4 +12,6 @@ data class ArenaProperties(
     val turnDelay: Duration,
     /** How long an idle fighter waits before asking the queue again. */
     val pollInterval: Duration,
+    /** A battle still running after this is called off as FAILED, so one stuck battle can't hold a fighter. */
+    val maxBattleDuration: Duration,
 )

@@ -290,15 +290,22 @@ class BattleWorker(...) : SmartLifecycle {
 **`SmartLifecycle`** ties the scope to Spring: `start()` after the context is ready, `stop()` on shutdown. A cancelled scope can never launch again, so `start()` creates a fresh one each time.
 
 ```kotlin
+        try {
+            withTimeout(maxBattleDuration) { fight(battle) }
         } catch (e: Exception) {
             if (!currentCoroutineContext().isActive) {
                 withContext(NonCancellable) { battles.save(battle.requeue()) }
                 throw e
             }
-            log.error("battle {} failed", battle.id, e)
-            battles.save(battle.fail(e.message ?: e.javaClass.simpleName))
+            val reason = when (e) {
+                is TimeoutCancellationException -> "it ran longer than $maxBattleDuration"
+                else -> e.message ?: e.javaClass.simpleName
+            }
+            battles.save(battle.fail(reason))
         }
 ```
+
+**`withTimeout` cancels, it doesn't kill.** When the time runs out, the block is *cancelled* and `withTimeout` throws `TimeoutCancellationException`, a subclass of `CancellationException`. That's why the check here is "is *my* coroutine still active?" and not "is this a `CancellationException`?". Only the first means shutdown. A battle that hangs becomes FAILED, and the fighter moves on.
 
 **Cleanup in a cancelled coroutine needs `NonCancellable`.** When a rolling deploy stops a worker mid-battle, the fighter is already cancelled, so *any* suspending call (`battles.save`) would throw at once. `withContext(NonCancellable)` runs that one block anyway and hands the battle back to the queue for another worker. It's the coroutine version of a `finally` that must not be skipped. Use it only for short cleanup.
 

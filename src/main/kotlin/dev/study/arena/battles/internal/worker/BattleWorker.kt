@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -23,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.slf4j.LoggerFactory
 import org.springframework.context.SmartLifecycle
 import org.springframework.context.annotation.Profile
@@ -89,10 +91,14 @@ class BattleWorker(
         }
     }
 
+    private val maxBattleDuration = properties.maxBattleDuration.toKotlinDuration()
+
     @Suppress("TooGenericExceptionCaught") // one broken battle must not kill the fighter loop
     private suspend fun fightSafely(battle: Battle) {
         try {
-            fight(battle)
+            // Throws TimeoutCancellationException, a CancellationException, but *we* are still active,
+            // so the isActive check below treats it as an ordinary failure instead of a shutdown.
+            withTimeout(maxBattleDuration) { fight(battle) }
         } catch (e: Exception) {
             if (!currentCoroutineContext().isActive) {
                 // Shutting down mid-battle: hand it back so another worker fights it. The coroutine is already
@@ -101,7 +107,12 @@ class BattleWorker(
                 throw e
             }
             log.error("battle {} failed", battle.id, e)
-            battles.save(battle.fail(e.message ?: e.javaClass.simpleName))
+            val reason =
+                when (e) {
+                    is TimeoutCancellationException -> "it ran longer than $maxBattleDuration"
+                    else -> e.message ?: e.javaClass.simpleName
+                }
+            battles.save(battle.fail(reason))
         }
     }
 

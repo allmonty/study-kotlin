@@ -41,7 +41,7 @@ Each task is one commit, test-first where it changes behaviour, with `scripts/ch
 
 **B. Kotlin features where they fit naturally**
 - [x] 9. `refactor(battles)`: `coroutineScope { async }` for the two monster lookups; plain statements instead of the `?.let ?: also.let` chain. — verify: API tests (G3, N1)
-- [ ] 10. `feat(worker)`: `withTimeout(maxBattleDuration)` per battle (`kotlin.time.Duration` in `ArenaProperties`). — verify: runTest with a slow fake (G4)
+- [x] 10. `feat(worker)`: `withTimeout(maxBattleDuration)` per battle (`kotlin.time.Duration` in `ArenaProperties`). — verify: runTest with a slow fake (G4)
 - [ ] 11. `refactor(adapters)`: a reified `ResultSet.enum<E>()`, `getOrNull()`, and consistent `requireNotNull` in both mappers. — verify: Postgres tests (G5, N2, N3)
 - [ ] 12. `refactor(battles)`: an `Attack` sealed sub-interface (Hit/Miss) and a `when` guard condition for critical hits in `narrate`. — verify: engine tests (G6, N8)
 - [ ] 13. `feat(worker)`: persist the log each turn, so `onEach` has a real side effect (`shortcut:` comment: one write per turn). — verify: a test sees FIGHTING with a non-empty log (P4, S5, AC7)
