@@ -9,6 +9,7 @@ import dev.study.arena.battles.internal.worker.ArenaProperties
 import dev.study.arena.battles.internal.worker.BattleWorker
 import dev.study.arena.monsters.Monster
 import dev.study.arena.monsters.MonsterId
+import dev.study.arena.monsters.MonsterName
 import dev.study.arena.monsters.internal.MonsterService
 import dev.study.arena.monsters.internal.memory.InMemoryMonsterRepository
 import kotlinx.coroutines.cancelAndJoin
@@ -51,7 +52,7 @@ class BattleWorkerTest {
     }
 
     private suspend fun queueBattle(): Pair<Battle, Int> {
-        val (a, b) = Monster.spawn("Ember", Random(1)) to Monster.spawn("Tide", Random(2))
+        val (a, b) = Monster.spawn(MonsterName("Ember"), Random(1)) to Monster.spawn(MonsterName("Tide"), Random(2))
         monsterRepository.save(a)
         monsterRepository.save(b)
         val battle = Battle.queue(a.id, b.id).also { battles.save(it) }

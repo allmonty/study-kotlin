@@ -2,6 +2,7 @@ package dev.study.arena.monsters.internal.web
 
 import dev.study.arena.monsters.Monster
 import dev.study.arena.monsters.MonsterId
+import dev.study.arena.monsters.MonsterName
 import dev.study.arena.monsters.internal.MonsterService
 import org.springframework.context.annotation.Profile
 import org.springframework.http.HttpStatus
@@ -15,8 +16,6 @@ import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 import java.net.URI
 import java.util.UUID
-
-private const val MAX_NAME = 30
 
 data class CreateMonsterRequest(
     val name: String,
@@ -33,7 +32,7 @@ data class MonsterResponse(
 )
 
 fun Monster.toResponse() =
-    MonsterResponse(id.toString(), name, element.name, stats.hp, stats.attack, stats.defense, stats.speed)
+    MonsterResponse(id.toString(), name.value, element.name, stats.hp, stats.attack, stats.defense, stats.speed)
 
 @RestController
 @Profile("api")
@@ -45,10 +44,12 @@ class MonsterController(
     suspend fun create(
         @RequestBody request: CreateMonsterRequest,
     ): ResponseEntity<MonsterResponse> {
-        val name = request.name.trim()
-        if (name.isEmpty() || name.length > MAX_NAME) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "name must be 1-$MAX_NAME characters")
-        }
+        val name =
+            MonsterName.parse(request.name)
+                ?: throw ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "name must be 1-${MonsterName.MAX_LENGTH} characters",
+                )
         val monster = monsters.spawn(name)
         return ResponseEntity.created(URI("/monsters/${monster.id}")).body(monster.toResponse())
     }

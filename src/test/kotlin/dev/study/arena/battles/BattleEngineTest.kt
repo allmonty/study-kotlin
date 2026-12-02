@@ -5,6 +5,7 @@ import dev.study.arena.battles.internal.domain.BattleEvent
 import dev.study.arena.monsters.Element
 import dev.study.arena.monsters.Monster
 import dev.study.arena.monsters.MonsterId
+import dev.study.arena.monsters.MonsterName
 import dev.study.arena.monsters.Stats
 import kotlin.random.Random
 import kotlin.test.Test
@@ -17,7 +18,7 @@ class BattleEngineTest {
         name: String,
         element: Element = Element.FIRE,
         stats: Stats = Stats(hp = 100, attack = 20, defense = 20, speed = 50),
-    ) = Monster(MonsterId.random(), name, element, stats)
+    ) = Monster(MonsterId.random(), MonsterName(name), element, stats)
 
     @Test
     fun `same seed gives the same battle`() {
@@ -32,7 +33,13 @@ class BattleEngineTest {
     fun `every battle ends in a knockout or a draw within the turn limit`() {
         repeat(500) { seed ->
             val random = Random(seed)
-            val events = BattleEngine.fight(Monster.spawn("A", random), Monster.spawn("B", random), random).toList()
+            val events =
+                BattleEngine
+                    .fight(
+                        Monster.spawn(MonsterName("A"), random),
+                        Monster.spawn(MonsterName("B"), random),
+                        random,
+                    ).toList()
             val last = events.last()
             assertTrue(last is BattleEvent.Knockout || last is BattleEvent.Draw, "seed $seed ended with $last")
             assertTrue(events.size <= BattleEngine.MAX_TURNS + 1)

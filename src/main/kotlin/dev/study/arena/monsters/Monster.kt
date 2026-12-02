@@ -16,6 +16,27 @@ value class MonsterId(
     }
 }
 
+/** Validated value class: the `init` check runs on every construction, so an invalid name can't exist. */
+@JvmInline
+value class MonsterName(
+    val value: String,
+) {
+    init {
+        require(isValid(value)) { "name must be 1-$MAX_LENGTH characters" }
+    }
+
+    override fun toString() = value
+
+    companion object {
+        const val MAX_LENGTH = 30
+
+        /** For untrusted input: trims, then returns null instead of throwing when the name is invalid. */
+        fun parse(raw: String): MonsterName? = raw.trim().takeIf(::isValid)?.let(::MonsterName)
+
+        private fun isValid(name: String) = name.isNotBlank() && name.length <= MAX_LENGTH
+    }
+}
+
 /** Rock-paper-scissors: every element beats exactly one other. */
 enum class Element {
     FIRE,
@@ -72,13 +93,13 @@ data class Stats(
 
 data class Monster(
     val id: MonsterId,
-    val name: String,
+    val name: MonsterName,
     val element: Element,
     val stats: Stats,
 ) {
     companion object {
         fun spawn(
-            name: String,
+            name: MonsterName,
             random: Random = Random.Default,
         ) = Monster(
             id = MonsterId.random(),

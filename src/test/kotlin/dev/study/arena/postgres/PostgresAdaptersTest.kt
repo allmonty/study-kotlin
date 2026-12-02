@@ -5,6 +5,7 @@ import dev.study.arena.battles.internal.domain.Battle
 import dev.study.arena.battles.internal.domain.BattleEngine
 import dev.study.arena.battles.internal.worker.BattleWorker
 import dev.study.arena.monsters.Monster
+import dev.study.arena.monsters.MonsterName
 import dev.study.arena.monsters.internal.MonsterRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -42,7 +43,7 @@ class PostgresAdaptersTest(
     @Test
     fun `monsters and finished battles round-trip through postgres`() =
         runBlocking {
-            val (a, b) = Monster.spawn("Ember") to Monster.spawn("Tide")
+            val (a, b) = Monster.spawn(MonsterName("Ember")) to Monster.spawn(MonsterName("Tide"))
             monsters.save(a)
             monsters.save(b)
             assertEquals(a, monsters.find(a.id))
@@ -55,7 +56,7 @@ class PostgresAdaptersTest(
     @Test
     fun `concurrent claimers never get the same battle`() =
         runBlocking {
-            val (a, b) = Monster.spawn("Ember") to Monster.spawn("Tide")
+            val (a, b) = Monster.spawn(MonsterName("Ember")) to Monster.spawn(MonsterName("Tide"))
             val queued = List(20) { Battle.queue(a.id, b.id).also { battles.save(it) } }.map { it.id }.toSet()
 
             val claimed =

@@ -4,6 +4,7 @@ import dev.study.arena.battles.internal.BattleService
 import dev.study.arena.battles.internal.QueueResult
 import dev.study.arena.battles.internal.domain.BattleStatus
 import dev.study.arena.monsters.Monster
+import dev.study.arena.monsters.MonsterName
 import dev.study.arena.monsters.internal.MonsterRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -28,7 +29,7 @@ class BattleWorkerSmokeTest(
         runBlocking {
             val ids =
                 List(10) {
-                    val (a, b) = Monster.spawn("A$it") to Monster.spawn("B$it")
+                    val (a, b) = Monster.spawn(MonsterName("A$it")) to Monster.spawn(MonsterName("B$it"))
                     monsterRepository.save(a)
                     monsterRepository.save(b)
                     assertIs<QueueResult.Queued>(battles.queue(a.id, b.id)).battle.id

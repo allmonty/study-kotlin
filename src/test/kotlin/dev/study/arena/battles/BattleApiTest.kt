@@ -1,6 +1,7 @@
 package dev.study.arena.battles
 
 import dev.study.arena.monsters.Monster
+import dev.study.arena.monsters.MonsterName
 import dev.study.arena.monsters.internal.MonsterRepository
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
@@ -18,7 +19,8 @@ class BattleApiTest(
     @Autowired private val mvc: MockMvcTester,
     @Autowired private val monsterRepository: MonsterRepository,
 ) {
-    private fun saved(name: String) = Monster.spawn(name).also { runBlocking { monsterRepository.save(it) } }
+    private fun saved(name: String) =
+        Monster.spawn(MonsterName(name)).also { runBlocking { monsterRepository.save(it) } }
 
     private fun queue(
         challenger: Any,

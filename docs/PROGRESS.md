@@ -109,3 +109,8 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Done: `spring.mvc.problemdetails.enabled: true`; API tests assert `$.detail` (failed before: Boot 4.2 drops the reason by default).
 - Next: task 6, MonsterName value class.
 - Blocked: none
+
+## 2026-12-02 — learning-improvements: task 6 MonsterName
+- Done: `MonsterName` value class (validated in `init`, `parse` for untrusted input); used by `Monster`, the service, the controller (→ 400) and the JDBC mapper; `MonsterNameTest`; walkthrough §7 updated.
+- Next: task 7, StorageGuard requires both roles.
+- Blocked: none

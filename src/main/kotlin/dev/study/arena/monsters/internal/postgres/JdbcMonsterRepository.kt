@@ -3,6 +3,7 @@ package dev.study.arena.monsters.internal.postgres
 import dev.study.arena.monsters.Element
 import dev.study.arena.monsters.Monster
 import dev.study.arena.monsters.MonsterId
+import dev.study.arena.monsters.MonsterName
 import dev.study.arena.monsters.Stats
 import dev.study.arena.monsters.internal.MonsterRepository
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +29,7 @@ class JdbcMonsterRepository(
                     VALUES (:id, :name, :element, :hp, :attack, :defense, :speed)
                     """,
                 ).param("id", monster.id.value)
-                .param("name", monster.name)
+                .param("name", monster.name.value)
                 .param("element", monster.element.name)
                 .param("hp", monster.stats.hp)
                 .param("attack", monster.stats.attack)
@@ -51,7 +52,7 @@ class JdbcMonsterRepository(
 private fun ResultSet.toMonster() =
     Monster(
         id = MonsterId(getObject("id", UUID::class.java)),
-        name = getString("name"),
+        name = MonsterName(getString("name")),
         element = Element.valueOf(getString("element")),
         stats = Stats(getInt("hp"), getInt("attack"), getInt("defense"), getInt("speed")),
     )
