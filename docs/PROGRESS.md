@@ -220,3 +220,11 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Decided: no capstone solution (see the plan's Notes); its hint now lists the real blockers.
 - Next: none planned. Possible: pin jscpd in check.sh (an npm resolution blip failed one CI run).
 - Blocked: none
+
+## 2026-12-02 — final review
+- Clean gate (from `clean`) on main and all 8 solution branches: green, 0 failed, 0 skipped, executed = declared tests everywhere (main 38, branches 39–41).
+- Smoke run (bootRun + HTTP) on all 9 refs: battle plays to FINISHED with the log growing per turn; problem detail and 404 correct; the live stream, leaderboard and claim metric answer on their branches.
+- Docker split roles from main: 2 api + 2 workers on Postgres; monster created on api-1 and read on api-2; worker-1 stopped mid-fight with 4 battles in flight; worker-2 finished all 12, none stuck.
+- Docs: every referenced file exists (except files exercises create); identifiers exist; fixed one stale snippet (`orElse(null)`), the level 7 path, and `git diff` → `git show` for viewing solutions.
+- CI: green on every branch and main up to bc9f170.
+- Open: pin jscpd in check.sh (an npm resolution blip failed one early CI run).
