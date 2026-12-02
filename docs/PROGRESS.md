@@ -198,3 +198,19 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Done: 7 Try-it experiments in the walkthrough (boxing script, sealed exhaustiveness, sequence laziness, sequential fan-out, NonCancellable, synchronized, SKIP LOCKED), each run once with the described result; Dart/Python bridges for data classes, sealed, null safety and coroutines/Flow; §0 points at arena.http.
 - Next: task 19, exercise ladder.
 - Blocked: none
+
+## 2026-12-02 — learning-improvements: task 19 exercise ladder
+- Done: walkthrough §12 is now nine graded levels:
+  1. EARTH + balance test
+  2. Flee
+  3. lease
+  4. SSE
+  5. leaderboard
+  6. Channel fan-out
+  7. `by` metrics decorator
+  8. sealed Battle state
+  9. capstone: Gradle subprojects
+
+  Each has a goal, files, a proof, a hint and what it teaches. Plan complete; all ACs ticked.
+- Next: exercise solutions as branches, if wanted (open question in the plan).
+- Blocked: none

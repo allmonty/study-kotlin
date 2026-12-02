@@ -30,7 +30,7 @@ A suggested path for an experienced developer new to Kotlin, about 4 hours in to
 3. **The language** (1 h): [walkthrough.md](walkthrough.md) §2–§7 with the code open.
 4. **Coroutines and Java interop** (1 h): walkthrough §8–§11. Read `BattleWorkerTest` alongside them.
 5. **The architecture** (30 min): walkthrough §1 and [ADR 0001](docs/adr/0001-modular-monolith-with-roles.md), then `docker compose up` to see the roles scale.
-6. **Practise**: the exercise ladder in walkthrough §12.
+6. **Practise**: the exercise ladder in walkthrough §12, nine levels from 30 minutes to a day.
 
 ## Run it
 

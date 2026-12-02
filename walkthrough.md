@@ -417,10 +417,77 @@ override suspend fun claimNext(): Battle? = withContext(Dispatchers.IO) {
 
 ---
 
-## 12. What to try next
+## 12. Exercise ladder
 
-1. **Fix the debt** in `docs/ROADMAP.md`: a battle whose worker dies stays `FIGHTING` forever. Add a `claimed_at` column and let `claimNext` also take `FIGHTING` rows older than a lease. A new Flyway migration `V2__...`, a test, and one SQL change.
-2. **Add an element** `EARTH` and watch every `when` over `Element` fail to compile until you handle it.
-3. **Add a third role**, `leaderboard`: a `@Profile("leaderboard")` module with its own controller that reads wins. Then deploy it with its own replica count.
-4. **Stream a live battle**: return `Flow<String>` from a controller as server-sent events while the worker fights.
-5. **Split into Gradle subprojects** (`:monsters`, `:battles`, `:app`) and switch the public/private split to Kotlin's `internal`.
+Each level has a **goal**, the **files** to touch, a **proof** (the test you write first and watch fail), a **hint**, and what it **teaches**. The levels get harder, so do them in order. Work on a branch; `scripts/check.sh` green is your finish line. No solutions are published: the tests are the judge.
+
+### Level 1: a fourth element (30 min)
+- **Goal:** add `EARTH` and keep the game fair: every element beats exactly one other and is beaten by exactly one other.
+- **Files:** `monsters/Monster.kt`, `monsters/ElementTest.kt`.
+- **Proof:** add this test first. It passes today, and it should *fail* after a naive `EARTH -> WATER`:
+  ```kotlin
+  @Test
+  fun `every element is beaten by exactly one other`() {
+      Element.entries.forEach { e -> assertEquals(1, Element.entries.count { it.beats == e }, "$e") }
+  }
+  ```
+- **Hint:** the compiler flags `beats`, because its `when (this)` has no `else`. It can't flag `multiplierAgainst`, which has one. The fix is a single cycle through all four elements.
+- **Teaches:** what exhaustiveness checks catch (shapes) and what only tests catch (rules).
+
+### Level 2: monsters can flee (1 h)
+- **Goal:** with a 5% chance per turn, instead of attacking, the attacker flees. The battle ends and the other monster wins.
+- **Files:** `battles/internal/domain/BattleEvent.kt`, `BattleEngine.kt`, `Battle.kt`, `BattleEngineTest.kt`.
+- **Proof:** an engine test over a few hundred seeds: some battles end with `Flee`, and in each one the winner is the monster that didn't flee.
+- **Hint:** add `data class Flee(...) : BattleEvent` and let the compiler list every `when` to update. Decide whether `Flee` is an `Attack`. In `strike`, roll the flee chance before the miss chance.
+- **Teaches:** growing a sealed hierarchy; keeping the engine pure and deterministic.
+
+### Level 3: the lease (2 h, Docker)
+- **Goal:** pay off the ROADMAP debt. A battle whose worker *crashed* (no clean stop) stays `FIGHTING` forever. After `app.arena.lease` (e.g. `5m`), another worker may claim it again.
+- **Files:** a new `db/migration/V2__battle_lease.sql` (`claimed_at timestamptz`), `JdbcBattleRepository.claimNext`, `InMemoryBattleRepository.claimNext` (it needs a clock), `ArenaProperties`, `PostgresAdaptersTest`.
+- **Proof:** save a `FIGHTING` battle whose `claimed_at` is older than the lease, then check that `claimNext()` returns it. A fresh `FIGHTING` battle must not be returned.
+- **Hint:** the subquery becomes `WHERE status = 'QUEUED' OR (status = 'FIGHTING' AND claimed_at < now() - :lease)`, and the `UPDATE` sets `claimed_at = now()`. Pass the lease as a `java.time.Duration` and let SQL do the time math.
+- **Teaches:** Flyway migrations, keeping the two adapters behind one port in agreement, and an at-least-once queue (a slow worker and a re-claimer can both finish a battle; is that OK here?).
+
+### Level 4: stream a live battle (1–2 h)
+- **Goal:** `GET /battles/{id}/live` streams each new log line as a server-sent event and closes when the battle ends.
+- **Files:** `battles/internal/web/BattleController.kt`.
+- **Proof:** `curl -N localhost:8080/battles/<id>/live` prints lines as they happen. For a test, MockMvcTester's `exchange()` waits for async results.
+- **Hint:** Spring MVC accepts a `Flow` return value (with `produces = [MediaType.TEXT_EVENT_STREAM_VALUE]`). Build it with `flow { }`: poll `battles.find(id)`, `emit` the lines you haven't sent yet, `delay`, and stop when the status isn't `FIGHTING` or `QUEUED`. Polling the repository works across processes, because the worker saves every turn.
+- **Teaches:** the `flow { }` builder, `emit`, cold streams (each client gets its own polling loop), and cancellation when the client disconnects.
+
+### Level 5: a leaderboard module (half a day)
+- **Goal:** a new module `leaderboard` with `GET /leaderboard` (wins per monster), under its own role profile.
+- **Files:** a new package `dev.study.arena.leaderboard`, plus a public way to read battles: today `battles` exposes nothing at its top level.
+- **Proof:** `ModularityTest` stays green, and an API test shows the leaderboard after a battle.
+- **Hint:** two designs.
+  - (a) A public `Battles` query interface in the `battles` top-level package, implemented internally. It's simple and synchronous.
+  - (b) A `BattleFinished` event published by the worker and handled with Spring Modulith's `@ApplicationModuleListener`. In-process events don't reach another process, so with split roles the listener runs in the *worker* process and writes its own `leaderboard` table.
+
+  Start with (a).
+- **Teaches:** module APIs vs events, which is the core design question in a modular monolith.
+
+### Level 6: one poller, many fighters (1–2 h)
+- **Goal:** instead of N fighters each polling the database, one coroutine claims battles and hands them to N fighters through a `Channel`.
+- **Files:** `battles/internal/worker/BattleWorker.kt`.
+- **Proof:** every existing `BattleWorkerTest` stays green. Add one that counts `claimNext()` calls while the queue is empty (wrap the repository with `by`, as `FlakyClaims` does): one per poll interval, not N.
+- **Hint:** `val battles = Channel<Battle>()` (rendezvous: the poller only claims when a fighter is free). The poller runs `send`; each fighter runs `for (b in battles)`. Both live inside the same `supervisorScope`.
+- **Teaches:** `Channel`, back-pressure, and fan-out. It's the GenStage producer/consumer shape.
+
+### Level 7: measure the queue with delegation (1 h)
+- **Goal:** time every `claimNext()` with Micrometer (already on the classpath through Actuator) and show it at `/actuator/metrics/arena.claim`.
+- **Files:** a new `battles/internal/MeteredBattleRepository.kt`, plus a Spring `BeanPostProcessor` that wraps whichever `BattleRepository` bean exists.
+- **Proof:** a unit test wraps the in-memory repository with a `SimpleMeterRegistry` and checks that the timer count goes up.
+- **Hint:** `class MeteredBattleRepository(private val inner: BattleRepository, registry: MeterRegistry) : BattleRepository by inner` overrides only `claimNext`. The `BeanPostProcessor` returns the wrapper from `postProcessAfterInitialization` when `bean is BattleRepository`. That's exactly how Spring proxies work (see survival.md).
+- **Teaches:** interface delegation (`by`) instead of decorator boilerplate, and a look under Spring's hood.
+
+### Level 8: make illegal states unrepresentable (half a day)
+- **Goal:** today a `Battle` can be `QUEUED` with a winner, or `FINISHED` with an empty log. Replace `status`/`log`/`winnerId` with a sealed state: `Queued`, `Fighting(log)`, `Finished(log, winnerId?)`, `Failed(log, reason)`.
+- **Files:** `Battle.kt`, both repositories' mappers, `BattleController.toResponse`, the tests.
+- **Proof:** the existing tests, adapted only where they construct battles. The HTTP response stays the same.
+- **Hint:** let `record`, `fail` and `requeue` become functions from one state to the next. The `status` column is now *derived* from the state's type in the mapper.
+- **Teaches:** sealed classes for domain modelling, and mapping a rich type to a flat table.
+
+### Capstone: Gradle subprojects (a day)
+- **Goal:** split into `:monsters`, `:battles` and `:app` Gradle subprojects, and replace the `internal` *packages* with Kotlin's `internal` *modifier*.
+- **Proof:** `scripts/check.sh` green, and `ModularityTest` can go, because the compiler now enforces the boundaries.
+- **Teaches:** how most large Kotlin monoliths are actually laid out.
