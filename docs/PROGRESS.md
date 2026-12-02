@@ -44,3 +44,8 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Decided: a fixed pool of fighter loops instead of a Semaphore — same bound, simpler. Defaults live only in application.yml.
 - Next: task 7, boundary tests.
 - Blocked: none
+
+## 2026-12-02 — battle-arena: task 7 boundary tests
+- Done: `ModularityTest` (Spring Modulith verify) and `HexagonalTest` (ArchUnit: domain has no Spring/JDBC/adapter deps; ports/services don't depend on adapters). Both shown to fail on a planted violation, then reverted.
+- Next: task 8, Postgres adapters + memory guard.
+- Blocked: none
