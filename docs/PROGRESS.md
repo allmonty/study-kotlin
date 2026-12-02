@@ -21,3 +21,8 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Decided: detekt 2.0.0-alpha.7 (1.23 doesn't support Kotlin 2.5); its classpath is pinned to Kotlin 2.4.10 as detekt docs advise.
 - Next: task 3, battle engine.
 - Blocked: none
+
+## 2026-12-02 — battle-arena: task 3 battle engine
+- Done: Monster/Element/Stats public types in `monsters`; pure `BattleEngine` (lazy `sequence` of sealed `BattleEvent`s) + narration; unit tests for determinism, termination (500 seeds), speed order, element advantage.
+- Next: task 4, monsters API + memory adapter.
+- Blocked: none
