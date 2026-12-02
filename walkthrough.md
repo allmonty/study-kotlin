@@ -388,7 +388,7 @@ override suspend fun claimNext(): Battle? = withContext(Dispatchers.IO) {
         WHERE id = (SELECT id FROM battles WHERE status = 'QUEUED'
                     ORDER BY queued_at LIMIT 1 FOR UPDATE SKIP LOCKED)
         RETURNING *
-    """).query { rs, _ -> rs.toBattle() }.optional().orElse(null)
+    """).query { rs, _ -> rs.toBattle() }.optional().getOrNull()
 }
 ```
 
@@ -492,7 +492,7 @@ Each level has a **goal**, the **files** to touch, a **proof** (the test you wri
 
 ### Level 7: measure the queue with delegation (1 h)
 - **Goal:** time every `claimNext()` with Micrometer (already on the classpath through Actuator) and show it at `/actuator/metrics/arena.claim`.
-- **Files:** a new `battles/internal/MeteredBattleRepository.kt`, plus a Spring `BeanPostProcessor` that wraps whichever `BattleRepository` bean exists.
+- **Files:** a new package `battles/internal/metrics/` with `MeteredBattleRepository.kt` and a Spring `BeanPostProcessor` that wraps whichever `BattleRepository` bean exists.
 - **Proof:** a unit test wraps the in-memory repository with a `SimpleMeterRegistry` and checks that the timer count goes up.
 - **Hint:** `class MeteredBattleRepository(private val inner: BattleRepository, registry: MeterRegistry) : BattleRepository by inner` overrides only `claimNext`. The `BeanPostProcessor` returns the wrapper from `postProcessAfterInitialization` when `bean is BattleRepository`. That's exactly how Spring proxies work (see survival.md).
   - `Timer.record { }` can't wrap a `suspend` call: use `Timer.start(registry)` and `sample.stop(timer)` in a `finally`.
