@@ -3,6 +3,8 @@ package dev.study.arena.battles.internal.postgres
 import dev.study.arena.battles.internal.BattleRepository
 import dev.study.arena.battles.internal.domain.Battle
 import dev.study.arena.battles.internal.domain.BattleId
+import dev.study.arena.battles.internal.domain.BattleState
+import dev.study.arena.battles.internal.domain.BattleStatus
 import dev.study.arena.monsters.MonsterId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -23,10 +25,11 @@ class JdbcBattleRepository(
             jdbc
                 .sql(
                     """
-                    INSERT INTO battles (id, challenger_id, defender_id, status, log, winner_id)
-                    VALUES (:id, :challenger, :defender, :status, :log, :winner)
+                    INSERT INTO battles (id, challenger_id, defender_id, status, log, winner_id, failure_reason)
+                    VALUES (:id, :challenger, :defender, :status, :log, :winner, :reason)
                     ON CONFLICT (id) DO UPDATE
-                    SET status = EXCLUDED.status, log = EXCLUDED.log, winner_id = EXCLUDED.winner_id
+                    SET status = EXCLUDED.status, log = EXCLUDED.log, winner_id = EXCLUDED.winner_id,
+                        failure_reason = EXCLUDED.failure_reason
                     """,
                 ).param("id", battle.id.value)
                 .param("challenger", battle.challengerId.value)
@@ -34,6 +37,7 @@ class JdbcBattleRepository(
                 .param("status", battle.status.name)
                 .param("log", battle.log.toTypedArray())
                 .param("winner", battle.winnerId?.value)
+                .param("reason", (battle.state as? BattleState.Failed)?.reason)
                 .update()
         }
 
@@ -76,12 +80,20 @@ private fun ResultSet.uuid(column: String): UUID = requireNotNull(uuidOrNull(col
 private inline fun <reified E : Enum<E>> ResultSet.enum(column: String): E =
     enumValueOf(requireNotNull(getString(column)))
 
-private fun ResultSet.toBattle() =
-    Battle(
+// The flat row becomes a rich type: the status column picks the state, and only that state's columns are read.
+private fun ResultSet.toBattle(): Battle {
+    val log = (getArray("log").array as Array<*>).map { it as String }
+    val state =
+        when (enum<BattleStatus>("status")) {
+            BattleStatus.QUEUED -> BattleState.Queued
+            BattleStatus.FIGHTING -> BattleState.Fighting(log)
+            BattleStatus.FINISHED -> BattleState.Finished(log, uuidOrNull("winner_id")?.let(::MonsterId))
+            BattleStatus.FAILED -> BattleState.Failed(log, requireNotNull(getString("failure_reason")))
+        }
+    return Battle(
         id = BattleId(uuid("id")),
         challengerId = MonsterId(uuid("challenger_id")),
         defenderId = MonsterId(uuid("defender_id")),
-        status = enum("status"),
-        log = (getArray("log").array as Array<*>).map { it as String },
-        winnerId = uuidOrNull("winner_id")?.let(::MonsterId),
+        state = state,
     )
+}

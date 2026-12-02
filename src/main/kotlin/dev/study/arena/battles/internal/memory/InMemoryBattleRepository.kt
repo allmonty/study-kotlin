@@ -28,7 +28,7 @@ class InMemoryBattleRepository : BattleRepository {
         claimLock.withLock {
             battles.values
                 .firstOrNull { it.status == BattleStatus.QUEUED }
-                ?.copy(status = BattleStatus.FIGHTING)
+                ?.claim()
                 ?.also { battles[it.id] = it }
         }
 }

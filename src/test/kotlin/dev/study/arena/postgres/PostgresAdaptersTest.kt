@@ -48,9 +48,13 @@ class PostgresAdaptersTest(
             monsters.save(b)
             assertEquals(a, monsters.find(a.id))
 
-            val battle = BattleEngine.fight(a, b, Random(1)).fold(Battle.queue(a.id, b.id), Battle::record)
+            val battle = BattleEngine.fight(a, b, Random(1)).fold(Battle.queue(a.id, b.id).claim(), Battle::record)
             battles.save(battle)
             assertEquals(battle, battles.find(battle.id))
+
+            val failed = Battle.queue(a.id, b.id).claim().fail("monster vanished")
+            battles.save(failed)
+            assertEquals(failed, battles.find(failed.id))
         }
 
     @Test
