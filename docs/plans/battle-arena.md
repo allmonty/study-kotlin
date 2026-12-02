@@ -14,7 +14,7 @@ Players create monsters and queue battles over HTTP; workers fight the battles i
 - [x] AC5: `app.storage=memory|postgres` selects the adapters; memory refuses to start unless both roles run.
 - [x] AC6: with Postgres, two workers never fight the same battle.
 - [x] AC7: module and hexagonal boundaries are enforced by tests.
-- [ ] AC8: `docker compose up` runs postgres + api + worker from the same image.
+- [x] AC8: `docker compose up` runs postgres + api + worker from the same image.
 - [ ] AC9: `walkthrough.md` and `comparation.md` exist.
 
 ## Out of scope
@@ -32,7 +32,7 @@ See ADR 0001. Packages: `dev.study.arena.{monsters,battles}`, each with `interna
 - [x] 6. Coroutine battle worker — verify: test queued battle reaches FINISHED
 - [x] 7. Module + hexagonal boundary tests — verify: ModularityTest, HexagonalTest
 - [x] 8. Postgres adapters + memory guard — verify: Testcontainers, 2 workers × 20 battles
-- [ ] 9. Deploy roles (image + compose) — verify: `docker compose up` + curl
+- [x] 9. Deploy roles (image + compose) — verify: `docker compose up` + curl
 - [ ] 10. walkthrough.md — verify: read-through
 - [ ] 11. comparation.md — verify: read-through
 

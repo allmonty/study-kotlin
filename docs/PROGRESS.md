@@ -61,3 +61,9 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Decided: replicas starting together raced on `schema.sql`; Flyway migrates under a lock.
 - Next: task 9.
 - Blocked: none
+
+## 2026-12-02 — battle-arena: task 9 deploy roles
+- Done: `bootBuildImage` config (Paketo, Java 25), `docker-compose.yml` with postgres + 2 api + 2 worker from one image. Verified: monster created on api-1, battle read on api-2, battles fought by both worker-1 and worker-2.
+- Decided: buildpacks instead of a Dockerfile. The first image build failed once with lifecycle status 62 and succeeded on retry.
+- Next: task 10, walkthrough.md.
+- Blocked: none

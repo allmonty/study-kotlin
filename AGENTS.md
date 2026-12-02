@@ -8,7 +8,7 @@ A map, not a manual. Only what an agent can't work out from the code. Add a line
 - Check (must be green before any commit or "done"): `scripts/check.sh`
 - Run one test: `./gradlew test --tests 'dev.study.arena.battles.BattleEngineTest'`
 - Run the app (in-memory, both roles by default): `./gradlew bootRun`
-- Run split roles on Postgres: `docker compose up --build`
+- Run split roles on Postgres: `./gradlew bootBuildImage && docker compose up` (2 api + 2 worker replicas)
 - Auto-format: `./gradlew spotlessApply`
 
 ## Where things are

@@ -71,3 +71,9 @@ configurations.matching { it.name == "detekt" }.configureEach {
         if (requested.group == "org.jetbrains.kotlin") useVersion("2.4.10")
     }
 }
+
+// `./gradlew bootBuildImage` builds an OCI image with Cloud Native Buildpacks: no Dockerfile to maintain.
+tasks.bootBuildImage {
+    imageName = "battle-arena:latest"
+    environment = mapOf("BP_JVM_VERSION" to "25")
+}
