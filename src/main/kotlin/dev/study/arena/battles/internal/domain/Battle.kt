@@ -36,6 +36,8 @@ data class Battle(
             winnerId = (events.lastOrNull() as? BattleEvent.Knockout)?.winner?.id,
         )
 
+    fun requeue(): Battle = copy(status = BattleStatus.QUEUED, log = emptyList(), winnerId = null)
+
     companion object {
         fun queue(
             challengerId: MonsterId,

@@ -10,4 +10,4 @@ Status: `planned` | `in progress` | `done` | `dropped`. Each milestone links its
 ## Debt
 Known shortcuts and limitations. Each has a `shortcut:` comment in the code.
 
-- `battles/internal/worker/BattleWorker.kt` — a battle claimed by a worker that dies stays FIGHTING forever — add a claimed-at lease and requeue before running workers on spot/preemptible nodes.
+- `battles/internal/worker/BattleWorker.kt` — a battle claimed by a worker that crashes (no clean stop) stays FIGHTING forever — add a claimed-at lease and requeue before running workers on spot/preemptible nodes.

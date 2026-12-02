@@ -10,13 +10,19 @@ import dev.study.arena.battles.internal.worker.BattleWorker
 import dev.study.arena.monsters.Monster
 import dev.study.arena.monsters.internal.MonsterService
 import dev.study.arena.monsters.internal.memory.InMemoryMonsterRepository
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import java.time.Duration
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The worker on virtual time: `runTest` skips delays, so a 300 ms-per-turn battle runs instantly and exactly.
@@ -80,6 +86,39 @@ class BattleWorkerTest {
 
             assertEquals(BattleStatus.QUEUED, statusAfter(battle, 0))
             assertEquals(BattleStatus.FINISHED, statusAfter(battle, POLL_MS + events * TURN_MS))
+        }
+
+    @Test
+    fun `stopping mid-battle hands the battle back to the queue`() =
+        runTest {
+            val (battle, _) = queueBattle()
+            val fighters = worker().launchIn(backgroundScope)
+            assertEquals(BattleStatus.FIGHTING, statusAfter(battle, 2 * TURN_MS))
+
+            fighters.cancelAndJoin()
+
+            assertEquals(BattleStatus.QUEUED, battles.find(battle.id)?.status)
+        }
+
+    @Test
+    fun `the worker fights again after a stop and start`() =
+        runBlocking {
+            // Spring's lifecycle uses real dispatchers, so this one test runs on real (but zero-delay) time.
+            val fast = ArenaProperties(1, turnDelay = Duration.ZERO, pollInterval = Duration.ofMillis(5))
+            val worker = BattleWorker(battles, MonsterService(monsterRepository), fast, Random(seed))
+            worker.start()
+            worker.stop()
+            assertFalse(worker.isRunning)
+
+            worker.start()
+            val (battle, _) = queueBattle()
+            try {
+                withTimeout(5.seconds) {
+                    while (battles.find(battle.id)?.status != BattleStatus.FINISHED) delay(5.milliseconds)
+                }
+            } finally {
+                worker.stop()
+            }
         }
 
     private companion object {

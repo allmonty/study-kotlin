@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
@@ -21,6 +22,7 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
 import org.springframework.context.SmartLifecycle
 import org.springframework.context.annotation.Profile
@@ -43,24 +45,23 @@ class BattleWorker(
 ) : SmartLifecycle {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    // SupervisorJob: one fighter failing does not cancel its siblings.
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineName("battle-worker"))
-
-    @Volatile private var running = false
+    // A fresh scope per start(): a cancelled scope can't launch anything, so reusing one would make restarts silent.
+    @Volatile private var scope: CoroutineScope? = null
 
     override fun start() {
-        running = true
-        launchIn(scope)
+        // SupervisorJob: one fighter failing does not cancel its siblings.
+        scope =
+            CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineName("battle-worker")).also { launchIn(it) }
         log.info("battle worker started with {} fighters", properties.concurrency)
     }
 
     override fun stop() {
-        running = false
         // Structured concurrency: cancelling the parent job cancels every fighter; join waits for them to unwind.
-        runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+        scope?.let { runBlocking { it.coroutineContext.job.cancelAndJoin() } }
+        scope = null
     }
 
-    override fun isRunning() = running
+    override fun isRunning() = scope?.isActive == true
 
     /** Launches the fighters as children of [scope]. Tests pass `runTest`'s `backgroundScope` to control time. */
     fun launchIn(scope: CoroutineScope): Job =
@@ -99,12 +100,17 @@ class BattleWorker(
         try {
             fight(battle)
         } catch (e: Exception) {
-            currentCoroutineContext().ensureActive()
+            if (!currentCoroutineContext().isActive) {
+                // Shutting down mid-battle: hand it back so another worker fights it. The coroutine is already
+                // cancelled, so any suspending call would throw at once; NonCancellable lets this one save run.
+                withContext(NonCancellable) { battles.save(battle.requeue()) }
+                throw e
+            }
             log.error("battle {} failed", battle.id, e)
         }
     }
 
-    // shortcut: a battle claimed by a worker that dies stays FIGHTING forever; add a lease + requeue when it matters.
+    // shortcut: a battle claimed by a worker that crashes (no clean stop) stays FIGHTING; add a lease when it matters.
     private suspend fun fight(battle: Battle) {
         val challenger = monsters.find(battle.challengerId) ?: error("monster ${battle.challengerId} is gone")
         val defender = monsters.find(battle.defenderId) ?: error("monster ${battle.defenderId} is gone")

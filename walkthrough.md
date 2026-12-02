@@ -218,10 +218,12 @@ This is the file to study twice.
 @Component
 @Profile("worker")
 class BattleWorker(...) : SmartLifecycle {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineName("battle-worker"))
+    @Volatile private var scope: CoroutineScope? = null
 
-    override fun start() { launchIn(scope) }
-    override fun stop() { runBlocking { scope.coroutineContext.job.cancelAndJoin() } }
+    override fun start() {
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineName("battle-worker")).also { launchIn(it) }
+    }
+    override fun stop() { scope?.let { runBlocking { it.coroutineContext.job.cancelAndJoin() } }; scope = null }
 
     fun launchIn(scope: CoroutineScope): Job = scope.launch {
         supervisorScope { repeat(properties.concurrency) { n -> launch(CoroutineName("fighter-$n")) { fightLoop() } } }
@@ -280,7 +282,19 @@ class BattleWorker(...) : SmartLifecycle {
 
 **Concurrency limit.** Exactly `concurrency` fighter loops exist, so at most that many battles run per process. That's simpler than a `Semaphore` and has the same bound. To scale further, run more `worker` replicas. `SKIP LOCKED` lets them share the queue.
 
-**`SmartLifecycle`** ties the scope to Spring: `start()` after the context is ready, `stop()` on shutdown, so a rolling deploy drains cleanly.
+**`SmartLifecycle`** ties the scope to Spring: `start()` after the context is ready, `stop()` on shutdown. A cancelled scope can never launch again, so `start()` creates a fresh one each time.
+
+```kotlin
+        } catch (e: Exception) {
+            if (!currentCoroutineContext().isActive) {
+                withContext(NonCancellable) { battles.save(battle.requeue()) }
+                throw e
+            }
+            log.error("battle {} failed", battle.id, e)
+        }
+```
+
+**Cleanup in a cancelled coroutine needs `NonCancellable`.** When a rolling deploy stops a worker mid-battle, the fighter is already cancelled, so *any* suspending call (`battles.save`) would throw at once. `withContext(NonCancellable)` runs that one block anyway and hands the battle back to the queue for another worker. It's the coroutine version of a `finally` that must not be skipped. Use it only for short cleanup.
 
 > **Coroutines vs virtual threads.** `application.yml` also sets `spring.threads.virtual.enabled: true`, so Tomcat serves each request on a JVM virtual thread (Project Loom). Virtual threads make *blocking* code cheap. Coroutines add *structure*: scopes, cancellation, `Flow`. In a Kotlin shop you'll meet both, typically coroutines in the code and virtual threads underneath.
 

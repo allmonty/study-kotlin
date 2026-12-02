@@ -93,3 +93,8 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Done: `claimOrNull()` catches, checks `ensureActive()`, logs, backs off; `fightSafely` uses the same idiom. The test uses a `by`-delegated flaky repository; it failed before the fix.
 - Next: task 3, requeue on shutdown + restartable worker.
 - Blocked: none
+
+## 2026-12-02 — learning-improvements: task 3 requeue on stop, restartable worker
+- Done: a fighter cancelled mid-battle saves `battle.requeue()` under `NonCancellable`; `start()` creates a fresh scope and `isRunning` reflects it. Both tests failed first. The restart test runs on real (zero-delay) time because Spring's lifecycle uses real dispatchers.
+- Next: task 4, failed battles become FAILED.
+- Blocked: none
