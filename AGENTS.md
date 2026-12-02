@@ -26,7 +26,7 @@ A map, not a manual. Only what an agent can't work out from the code. Add a line
 ## Conventions
 - Spring Modulith modules are the top-level packages under `dev.study.arena` (`monsters`, `battles`). Other modules may use only a module's top-level package; everything in `internal` is private. Enforced by `ModularityTest`.
 - Hexagonal inside a module: `internal/domain` is plain Kotlin (no Spring, no JDBC); ports are interfaces; adapters live in `web/`, `memory/`, `postgres/`, `worker/`. Enforced by `HexagonalTest`.
-- Roles are Spring profiles: `api` (controllers), `worker` (BattleWorker). Storage is `app.storage=memory|postgres`.
+- Roles and storage are Spring profiles: `api` (controllers), `worker` (BattleWorker), `memory` or `postgres` (adapters). Default: `api,worker,memory`.
 - Tests that need Postgres use Testcontainers and need Docker running.
 
 ## Gotchas

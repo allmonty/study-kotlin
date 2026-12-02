@@ -2,13 +2,13 @@ spring:
   application:
     name: battle-arena
   profiles:
-    # Roles. Deployments set SPRING_PROFILES_ACTIVE=api or worker; locally a process plays both.
-    default: api,worker
+    # Roles (api, worker) + storage (memory | postgres). Deployments set SPRING_PROFILES_ACTIVE,
+    # e.g. "api,postgres" or "worker,postgres". Locally one process plays every role in memory.
+    default: api,worker,memory
   threads:
     virtual:
       enabled: true
 app:
-  storage: memory # memory | postgres
   arena:
     concurrency: 4
     turn-delay: 300ms
@@ -18,3 +18,22 @@ management:
     web:
       exposure:
         include: health,info
+---
+spring:
+  config:
+    activate:
+      on-profile: memory
+  autoconfigure:
+    exclude: org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+---
+spring:
+  config:
+    activate:
+      on-profile: postgres
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/arena}
+    username: ${DATABASE_USER:arena}
+    password: ${DATABASE_PASSWORD:arena}
+  sql:
+    init:
+      mode: always

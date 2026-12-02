@@ -6,12 +6,12 @@ import dev.study.arena.battles.internal.domain.BattleId
 import dev.study.arena.battles.internal.domain.BattleStatus
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.context.annotation.Profile
 import org.springframework.stereotype.Repository
 import java.util.concurrent.ConcurrentHashMap
 
 @Repository
-@ConditionalOnProperty("app.storage", havingValue = "memory")
+@Profile("memory")
 class InMemoryBattleRepository : BattleRepository {
     private val battles = ConcurrentHashMap<BattleId, Battle>()
 

@@ -49,3 +49,9 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Done: `ModularityTest` (Spring Modulith verify) and `HexagonalTest` (ArchUnit: domain has no Spring/JDBC/adapter deps; ports/services don't depend on adapters). Both shown to fail on a planted violation, then reverted.
 - Next: task 8, Postgres adapters + memory guard.
 - Blocked: none
+
+## 2026-12-02 — battle-arena: task 8 postgres adapters
+- Done: `schema.sql`, `JdbcMonsterRepository`, `JdbcBattleRepository` (upsert, text[] log, `FOR UPDATE SKIP LOCKED` claim), `StorageGuard`; Testcontainers tests (round-trip, 8 concurrent claimers × 20 battles, api role has no worker bean) and guard test. Removing SKIP LOCKED makes the claim test fail.
+- Decided: storage is a profile (`memory`/`postgres`), see plan Notes and ADR 0001. No cross-module foreign keys.
+- Next: task 9, deploy roles with docker compose.
+- Blocked: none

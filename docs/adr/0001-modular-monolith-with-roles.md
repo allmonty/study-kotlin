@@ -12,9 +12,9 @@ The goal is one repository and one deployable artifact, but with parts that scal
 3. **Modular monolith with roles**: one jar split into feature modules with enforced boundaries; Spring profiles (`api`, `worker`) decide which parts a process runs. Deploy the same image N times with different profiles.
 
 ## Decision
-Option 3, with Spring Boot + Spring Modulith. Modules: `monsters`, `battles`. Inside each module, hexagonal: a pure domain core, ports as interfaces, adapters for web, memory, Postgres and the worker. `app.storage=memory|postgres` picks the storage adapters.
+Option 3, with Spring Boot + Spring Modulith. Modules: `monsters`, `battles`. Inside each module, hexagonal: a pure domain core, ports as interfaces, adapters for web, memory, Postgres and the worker. Storage is a Spring profile too, `memory` or `postgres`, which picks the storage adapters (originally planned as an `app.storage` property; a profile also lets `memory` switch off the JDBC DataSource cleanly).
 
-Processes coordinate only through storage. Workers claim queued battles with `SELECT ... FOR UPDATE SKIP LOCKED`, so any number of worker pods can run without fighting the same battle twice. The in-memory adapter cannot be shared between processes, so the app refuses to start with `storage=memory` unless both roles run in the same process.
+Processes coordinate only through storage. Workers claim queued battles with `SELECT ... FOR UPDATE SKIP LOCKED`, so any number of worker pods can run without fighting the same battle twice. The in-memory adapter cannot be shared between processes, so the app refuses to start with the `memory` profile unless both roles run in the same process (`StorageGuard`).
 
 ## Consequences
 - Easier: one build, one version, refactors across modules are compile-checked; scale `api` and `worker` separately; run everything locally with no Docker.
