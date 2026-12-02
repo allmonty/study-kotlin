@@ -67,3 +67,8 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Decided: buildpacks instead of a Dockerfile. The first image build failed once with lifecycle status 62 and succeeded on retry.
 - Next: task 10, walkthrough.md.
 - Blocked: none
+
+## 2026-12-02 — battle-arena: task 10 walkthrough.md
+- Done: walkthrough.md, file by file: roles/modules/hexagon, value classes, sealed types + exhaustive when, extension functions, sequence/Flow, scope functions, null safety and platform types, errors as values, inline lambdas, coroutines (structured concurrency, cancellation, dispatchers, Mutex), Spring+Kotlin (all-open, suspend controllers), DSLs; exercises.
+- Next: task 11, comparation.md.
+- Blocked: none

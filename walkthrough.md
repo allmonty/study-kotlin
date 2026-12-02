@@ -1,0 +1,334 @@
+# Walkthrough: Monster Battle Arena
+
+A guided reading of this repo for someone who already knows Clojure and Elixir. It skips syntax basics and stops where Kotlin does something you wouldn't expect from those languages, or from Java.
+
+Read it with the code open. Each section names a file, the Kotlin ideas it shows, and why they matter in a real codebase.
+
+---
+
+## 0. Run it
+
+```bash
+./gradlew bootRun                         # one process, roles api+worker, in-memory storage
+curl -s -XPOST localhost:8080/monsters -H 'content-type: application/json' -d '{"name":"Ember"}'
+curl -s -XPOST localhost:8080/monsters -H 'content-type: application/json' -d '{"name":"Tide"}'
+curl -s -XPOST localhost:8080/battles  -H 'content-type: application/json' \
+     -d '{"challengerId":"<id1>","defenderId":"<id2>"}'          # 202 QUEUED
+curl -s localhost:8080/battles/<battleId>                         # FIGHTING… then FINISHED with the log
+
+./gradlew bootBuildImage && docker compose up                     # postgres + 2 api + 2 worker replicas
+docker compose up --scale worker=5                                # scale only the battle simulation
+scripts/check.sh                                                  # the whole quality gate
+```
+
+---
+
+## 1. The shape: one jar, many roles
+
+```
+                 ┌──────────── same image: battle-arena:latest ────────────┐
+ HTTP ──► api ×N (SPRING_PROFILES_ACTIVE=api,postgres)    worker ×M (worker,postgres)
+             │  MonsterController, BattleController          │  BattleWorker: K fighter coroutines
+             └──────────────► Postgres ◄─────────────────────┘  claim with FOR UPDATE SKIP LOCKED
+```
+
+Your new company most likely does something like this. "Monolith" describes the **code**: one repo, one build, one artifact, and refactors across modules are checked by the compiler. "Scale parts independently" describes the **deployment**: the same artifact starts with different *roles*, and each role gets its own replica count. There are three knobs:
+
+| Knob | Where | Scales |
+|---|---|---|
+| Replicas per role | `docker-compose.yml` `deploy.replicas` / k8s Deployment | processes (horizontal) |
+| `app.arena.concurrency` | `application.yml` | coroutines inside one worker process |
+| `SKIP LOCKED` claim | `JdbcBattleRepository.claimNext` | makes the first two safe to turn up |
+
+Roles are **Spring profiles**. `@Profile("api")` on the controllers and `@Profile("worker")` on `BattleWorker` decide which beans exist in a process. Storage is a profile too: `memory` or `postgres` picks the adapter beans. The default (`application.yml`) is `api,worker,memory`, which is everything in one JVM with no database.
+
+Inside, two structures stack up:
+
+- **Modules** (Spring Modulith): each top-level package under `dev.study.arena` is a module (`monsters`, `battles`). Other modules may only touch a module's top-level package; `internal/` is private. `ModularityTest` fails the build if anyone cheats.
+- **Hexagon per module**: `internal/domain` is plain Kotlin. Ports are interfaces (`MonsterRepository`, `BattleRepository`). Adapters sit at the edges: `web/`, `memory/`, `postgres/`, `worker/`. `HexagonalTest` (ArchUnit) keeps Spring and JDBC out of the domain.
+
+> Kotlin's `internal` keyword means "visible inside the same *Gradle module*", not the same package. This repo is one Gradle module, so `internal` can't enforce the boundaries. That's why the boundaries are tests. The usual next step for a growing monolith is one Gradle subproject per module. Then `internal` and the compiler enforce the boundaries for free.
+
+---
+
+## 2. `monsters/Monster.kt`: types that cost nothing
+
+```kotlin
+@JvmInline
+value class MonsterId(val value: UUID)
+```
+
+**Value classes.** At runtime, `MonsterId` *is* a `UUID`: no wrapper object, no allocation. At compile time you can't pass a `BattleId` where a `MonsterId` is expected. Clojure gives you a bare UUID and a docstring; Elixir gives you a typespec that Dialyzer may or may not enforce. Here the compiler stops the mistake. The wrapper only appears ("boxing") when the value is used as a nullable, a generic, or an interface.
+
+```kotlin
+enum class Element { FIRE, WATER, GRASS;
+    val beats: Element get() = when (this) { FIRE -> GRASS; WATER -> FIRE; GRASS -> WATER }
+```
+
+**Enums are classes** with properties and methods. `when (this)` over an enum has **no `else`**, because the compiler knows all three cases. Add `EARTH` and every `when` without an `else` stops compiling until you handle it. Exhaustiveness checking does the job a grep would otherwise do.
+
+```kotlin
+data class Stats(val hp: Int, ...) { init { require(hp > 0 && ...) { "stats must be positive: $this" } } }
+```
+
+**`data class`** generates `equals`, `hashCode`, `toString`, `copy(...)` and `component1..N` (used by destructuring). Equality is structural (`==` calls `equals`); `===` is reference identity. This is the closest Kotlin gets to Clojure's value semantics, but only one level deep: a `data class` holding a `MutableList` is still mutable inside.
+
+**`require` / `check` / `error`** are the standard preconditions. They throw `IllegalArgumentException` for bad input and `IllegalStateException` for bad state. `init {}` runs after the primary constructor, so an invalid `Stats` can't exist.
+
+**`companion object`** replaces Java's `static`. It's a real singleton object attached to the class: `Stats.roll(random)`, `Monster.spawn(name)`. Note `random: Random = Random.Default`: **default arguments** replace Java's overloads and builders. Combined with **named arguments** (`Monster(id = ..., name = ...)`), you seldom need a builder pattern.
+
+---
+
+## 3. `battles/internal/domain/BattleEvent.kt`: sealed hierarchies
+
+```kotlin
+sealed interface BattleEvent {
+    val turn: Int
+    data class Hit(...) : BattleEvent
+    data class Miss(...) : BattleEvent
+    data class Knockout(...) : BattleEvent
+    data class Draw(override val turn: Int) : BattleEvent
+}
+```
+
+**`sealed`** means every subtype is known at compile time (same package and module). It is Kotlin's algebraic data type, the closest thing to Elixir's tagged tuples `{:hit, ...} | {:miss, ...}`, but checked. Then:
+
+```kotlin
+fun BattleEvent.narrate(): String = when (this) {
+    is BattleEvent.Hit -> { ... "${attacker.name} hits ${defender.name} for $damage." ... }
+    is BattleEvent.Miss -> ...
+    is BattleEvent.Knockout -> ...
+    is BattleEvent.Draw -> ...
+}
+```
+
+Three things happen here:
+
+1. **`when` as an expression** must be exhaustive over a sealed type. There's no `else`, so a new event type is a compile error here rather than a runtime `FunctionClauseError`.
+2. **Smart casts.** Inside `is BattleEvent.Hit ->`, `this` *is* a `Hit`, so `attacker` and `damage` are accessible with no cast. The compiler tracks the type through the check. This is the closest thing Kotlin has to function-head pattern matching. It doesn't destructure deeply like Elixir, but the type narrowing is checked.
+3. **Extension function.** `narrate` is declared *outside* the class, as `fun BattleEvent.narrate()`, yet called like a method: `event.narrate()`. It compiles to a static function `narrate(event)`, so it is **statically dispatched** and can't see private members. That makes it like a Clojure function in another namespace with method-call syntax, *not* like a protocol (no runtime dispatch). Use it to keep presentation out of the data type, as here, or to add helpers to types you don't own (`ResultSet.toMonster()` below).
+
+---
+
+## 4. `battles/internal/domain/BattleEngine.kt`: lazy sequences and a pure core
+
+```kotlin
+object BattleEngine {
+    fun fight(challenger: Monster, defender: Monster, random: Random): Sequence<BattleEvent> =
+        sequence {
+            val (first, second) = if (challengerFirst) challenger to defender else defender to challenger
+            var attacker = Fighter(first, first.stats.hp)
+            var target = Fighter(second, second.stats.hp)
+            for (turn in 1..MAX_TURNS) {
+                val event = strike(turn, attacker, target, random)
+                yield(event)
+                ...
+                if (target.hp == 0) { yield(Knockout(...)); return@sequence }
+                attacker = target.also { target = attacker } // swap turns
+            }
+            yield(BattleEvent.Draw(MAX_TURNS))
+        }
+```
+
+- **`object`** declares a singleton in one keyword. It's stateless here, so it works as a namespace of pure functions, like a Clojure ns.
+- **`sequence { yield(x) }`** is a lazy generator, like `lazy-seq` or Elixir's `Stream.unfold`, but written as straight-line imperative code. Under the hood it's a *coroutine*: `yield` suspends the block until the consumer asks for the next item. A caller can take one turn at a time, and the worker does exactly that.
+- **Pure core, impure shell.** Randomness is a *parameter* (`random: Random`), not a global, so `Random(42)` replays the same battle. `BattleEngineTest` checks determinism, termination over 500 seeds, turn order and element advantage with no mocks. That's the same discipline you use in Clojure; Kotlin just doesn't force it, so the ArchUnit test does.
+- **`a to b`** is an *infix function* that builds a `Pair`, and `val (first, second) = pair` destructures it through `component1/2`. Kotlin's infix functions and operator overloading are how its DSLs read naturally.
+- **`return@sequence`** is a *labeled return*. A bare `return` inside a lambda returns from the enclosing *function*, and only when the lambda is `inline`. Labels say which scope you mean.
+- **`attacker = target.also { target = attacker }`** is the idiomatic swap. `also` runs a block with the value as `it` and returns the value unchanged. The five **scope functions** (`let`, `run`, `with`, `apply`, `also`) differ only in two ways: does the block see the value as `it` or as `this`, and does it return the value or the block's result. Use them sparingly. They're good for "do X then return this" and for null-guarded chains, and unreadable when nested.
+- **`var` vs `val`.** Locals can be mutable when it's clearer; the *data* (`Fighter`, `Monster`) stays immutable and changes through `copy(hp = ...)`. Idiomatic Kotlin is "immutable by default, local mutation allowed", unlike Clojure (immutable everywhere) or Elixir (rebinding only).
+
+---
+
+## 5. `battles/internal/domain/Battle.kt`: an immutable aggregate
+
+```kotlin
+fun finish(events: List<BattleEvent>): Battle = copy(
+    status = BattleStatus.FINISHED,
+    log = events.map(BattleEvent::narrate),
+    winnerId = (events.lastOrNull() as? BattleEvent.Knockout)?.winner?.id,
+)
+```
+
+- **`copy(...)` with named args** is the Kotlin version of `(assoc battle :status :finished)` / `%{battle | status: :finished}`. It's typed, and a misspelled field is a compile error.
+- **`BattleEvent::narrate`** is a *function reference*, and it works for extension functions too.
+- **`as?`** is a safe cast: the value if the type matches, otherwise `null`. Chained with **`?.`** (safe call), you get "winner id if the last event was a knockout, else null" without one `if`.
+
+### Null safety (the feature you'll use the most)
+
+`MonsterId?` and `MonsterId` are *different types*. You can't call `.id` on a `Battle?` without handling null first, using `?.` (propagate null), `?:` (the *elvis* operator: default or bail), or a smart-cast `if (x != null)`. `!!` ("I swear it's not null") exists, and the codebase uses it **zero** times in main code. Treat it as a code smell. It's the main reason NPEs mostly disappear from Kotlin codebases. Compare `nil` punning in Clojure, where nil flows everywhere silently.
+
+---
+
+## 6. `battles/internal/BattleService.kt`: errors as values
+
+```kotlin
+sealed interface QueueResult {
+    data class Queued(val battle: Battle) : QueueResult
+    data class UnknownMonster(val id: MonsterId) : QueueResult
+    data object SameMonster : QueueResult
+}
+
+suspend fun queue(challengerId: MonsterId, defenderId: MonsterId): QueueResult {
+    if (challengerId == defenderId) return QueueResult.SameMonster
+    val missing = listOf(challengerId, defenderId).firstOrNull { monsters.find(it) == null }
+    return missing?.let(QueueResult::UnknownMonster)
+        ?: Battle.queue(challengerId, defenderId).also { battles.save(it) }.let(QueueResult::Queued)
+}
+```
+
+- Kotlin has **no checked exceptions**. Expected failures are best modelled as a **sealed result**, the typed version of Elixir's `{:ok, x} | {:error, reason}`. The controller *must* map every case (`when` is exhaustive). Exceptions are for bugs and infrastructure failures. (Arrow's `Either` and Kotlin's `Result<T>` also exist; a small sealed type per use case is the most common choice.)
+- **`data object`** is a singleton with a readable `toString`, for cases that carry no data.
+- **`monsters.find(it)` is a `suspend` call inside a lambda.** That only works because `firstOrNull` is an **`inline` function**. Its lambda is pasted into the caller at compile time, so it runs inside `queue`'s coroutine. The same mechanism allows non-local `return` from inside `forEach`. Most collection operators in the stdlib are `inline`, which is also why they don't allocate lambda objects.
+- **`QueueResult::Queued`** is a constructor reference used as a function.
+- **`monsters: Monsters`**: `battles` depends on the *public interface* of the `monsters` module, never on `MonsterRepository`. Spring injects `MonsterService`, which implements it. This is the only coupling between the modules.
+
+---
+
+## 7. `monsters/internal/web/MonsterController.kt`: Kotlin meets Spring
+
+```kotlin
+@RestController
+@Profile("api")
+class MonsterController(private val monsters: MonsterService) {
+    @PostMapping
+    suspend fun create(@RequestBody request: CreateMonsterRequest): ResponseEntity<MonsterResponse> { ... }
+
+    @GetMapping("/{id}")
+    suspend fun get(@PathVariable id: UUID): MonsterResponse =
+        monsters.find(MonsterId(id))?.toResponse()
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "no monster $id")
+}
+```
+
+- **Constructor injection with `private val` in the primary constructor**: no `@Autowired`, no field, no setter. Declaring a property and injecting it is one line.
+- **`suspend` controllers.** Spring MVC 7 runs a `suspend fun` handler as a coroutine (it needs `kotlinx-coroutines-reactor` on the classpath). It's the same code you'd write in WebFlux.
+- **`?: throw`.** `throw` is an *expression* of type `Nothing` (the bottom type), so it fits on the right of `?:`. The same trick works with `?: return` and `?: error("...")`.
+- **Non-null request fields.** `CreateMonsterRequest(val name: String)`: if the JSON has no `name`, the Jackson Kotlin module refuses to construct the object, and the request fails with 400 (`rejects a missing name` test). The Kotlin type *is* the schema at the trust boundary; trimming and length are checked by hand right after.
+- **`fun Monster.toResponse()`** is the DTO mapping as an extension, kept in the web adapter so the domain knows nothing about JSON.
+- **Why the `kotlin-spring` plugin (`build.gradle.kts`)?** Kotlin classes and methods are **`final` by default**. Spring creates subclass proxies for `@Configuration`, `@Transactional` and so on, and it can't subclass a final class. The *all-open* compiler plugin makes Spring-annotated classes `open` automatically. With JPA you'd also need `kotlin-jpa` (no-arg constructors), one reason this project uses `JdbcClient` instead.
+
+---
+
+## 8. `battles/internal/worker/BattleWorker.kt`: coroutines in depth
+
+This is the file to study twice.
+
+```kotlin
+@Component
+@Profile("worker")
+class BattleWorker(...) : SmartLifecycle {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineName("battle-worker"))
+
+    override fun start() {
+        repeat(properties.concurrency) { n -> scope.launch(CoroutineName("fighter-$n")) { fightLoop() } }
+    }
+    override fun stop() { runBlocking { scope.coroutineContext.job.cancelAndJoin() } }
+```
+
+**Coroutines vs BEAM processes vs threads.** A coroutine is a suspendable computation. `suspend fun` compiles into a state machine (continuation-passing style), so when it hits `delay` or I/O it *returns its thread to the pool* and resumes later, possibly on a different thread. Thousands are cheap, like BEAM processes. The differences from Elixir:
+
+| | Elixir process | Kotlin coroutine |
+|---|---|---|
+| Memory | isolated heap, share nothing | shared heap: immutability is *your* discipline |
+| Scheduling | preemptive (reductions) | **cooperative**: suspends only at suspension points |
+| Failure | links/monitors, supervisors restart | **structured concurrency**: a child failure cancels the parent scope, no restarts |
+| Messaging | mailboxes | `Channel`, `Flow`, or shared state + `Mutex` |
+
+**Structured concurrency** is the key idea. Every coroutine is launched *in a scope*, and a scope can't finish until its children finish. Cancelling a scope cancels every child (`stop()` → `cancelAndJoin()`). In the default policy, if a child throws, the parent and all siblings are cancelled. `SupervisorJob` changes that: siblings survive a failing child. That's the closest thing to a `:one_for_one` supervisor, except nothing restarts. That's why `fightSafely` catches per-battle errors itself.
+
+**`CoroutineContext` is a map you `+` together**: a `Job` (lifecycle), a `Dispatcher` (which threads), a `CoroutineName` (shows up in logs as `@fighter-2`, see the compose logs). `Dispatchers.Default` is sized for CPU work; `Dispatchers.IO` is an elastic pool for blocking calls.
+
+```kotlin
+    private suspend fun fightLoop() {
+        while (currentCoroutineContext().isActive) {
+            val battle = battles.claimNext()
+            if (battle == null) { delay(properties.pollInterval.toKotlinDuration()); continue }
+            fightSafely(battle)
+        }
+    }
+```
+
+**Cancellation is cooperative.** `cancel()` doesn't kill anything; it sets a flag and makes the *next suspension point* (`delay`, `claimNext`) throw `CancellationException`. A loop that never suspends can't be cancelled. That's why the loop checks `isActive` and always suspends.
+
+```kotlin
+        } catch (e: CancellationException) {
+            throw e // never swallow cancellation, or shutdown hangs
+        } catch (e: Exception) { log.error(...) }
+```
+
+**The classic coroutine bug:** `catch (e: Exception)` and `runCatching {}` also catch `CancellationException`, which turns "please stop" into "log and keep looping". Always rethrow it.
+
+```kotlin
+        val events = BattleEngine.fight(challenger, defender, Random.Default)
+            .asFlow()
+            .onEach { delay(turnDelay) }
+            .toList()
+```
+
+**`Sequence` vs `Flow`.** A `Sequence` is lazy but synchronous: you can't call `delay` inside its operators. A **`Flow`** is the suspending version: a cold, async stream with operators (`map`, `onEach`, `buffer`, `flatMapMerge`…). Converting with `asFlow()` lets the worker pace the battle turn by turn without touching the pure engine. Think of Elixir `Stream` → `GenStage`, or `core.async` channels with transducers.
+
+**Concurrency limit.** Exactly `concurrency` fighter loops exist, so at most that many battles run per process. That's simpler than a `Semaphore` and has the same bound. To scale further, run more `worker` replicas. `SKIP LOCKED` lets them share the queue.
+
+**`SmartLifecycle`** ties the scope to Spring: `start()` after the context is ready, `stop()` on shutdown, so a rolling deploy drains cleanly.
+
+> **Coroutines vs virtual threads.** `application.yml` also sets `spring.threads.virtual.enabled: true`, so Tomcat serves each request on a JVM virtual thread (Project Loom). Virtual threads make *blocking* code cheap. Coroutines add *structure*: scopes, cancellation, `Flow`. In a Kotlin shop you'll meet both, typically coroutines in the code and virtual threads underneath.
+
+---
+
+## 9. `battles/internal/memory/InMemoryBattleRepository.kt`: `Mutex`, not `synchronized`
+
+```kotlin
+private val claimLock = Mutex()
+override suspend fun claimNext(): Battle? = claimLock.withLock {
+    battles.values.firstOrNull { it.status == QUEUED }?.copy(status = FIGHTING)?.also { battles[it.id] = it }
+}
+```
+
+`kotlinx.coroutines.sync.Mutex` **suspends** a waiting coroutine instead of blocking its thread. Never wrap a `suspend` call in `synchronized`: the coroutine can resume on another thread while still "holding" a monitor. The `?.copy(...)?.also {...}` chain reads as "if there's a queued battle, mark it fighting, store it, return it".
+
+`StorageGuard.kt` explains why this adapter only works when `api` and `worker` share one JVM, and refuses to boot otherwise. That's `check()` in an `init` block, failing fast at startup.
+
+---
+
+## 10. `battles/internal/postgres/JdbcBattleRepository.kt`: Java interop and blocking I/O
+
+```kotlin
+override suspend fun claimNext(): Battle? = withContext(Dispatchers.IO) {
+    jdbc.sql("""
+        UPDATE battles SET status = 'FIGHTING'
+        WHERE id = (SELECT id FROM battles WHERE status = 'QUEUED'
+                    ORDER BY queued_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+        RETURNING *
+    """).query { rs, _ -> rs.toBattle() }.optional().orElse(null)
+}
+```
+
+- **`withContext(Dispatchers.IO)`** moves the blocking JDBC call off the caller's thread and suspends until it's done. That's how blocking libraries fit into suspending ports.
+- **`"""raw strings"""`** hold multi-line SQL with no escaping. `$` would interpolate, so be careful in SQL that uses `$1`.
+- **`SKIP LOCKED`**: each worker's subquery skips rows another transaction has locked, so N workers pull N different battles with no coordinator. `PostgresAdaptersTest` runs 8 concurrent claimers over 20 battles. Delete those two words and the test fails.
+- **Platform types, the null-safety hole.** Java methods like `rs.getString("name")` return `String!`, a "platform type" the compiler can't verify. Kotlin lets you treat it as `String` *or* `String?`; if it's really null you get an NPE at that line. The defences are `-Xjsr305=strict` in `build.gradle.kts` (it trusts Java's nullability annotations, and Spring 7 is fully annotated with JSpecify) and explicit `requireNotNull(...)` / `?.let(::MonsterId)` at the edge, as `toBattle()` does. **Validate at the Java boundary; trust types inside.**
+- **`(getArray("log").array as Array<*>).map { it as String }`**: generics are erased on the JVM. `as Array<String>` would be an *unchecked cast* warning, and `allWarningsAsErrors` would fail the build. Casting each element is the honest version.
+
+---
+
+## 11. Config, tests and build
+
+- **`ArenaProperties`**: `@ConfigurationProperties` on a `data class` with only `val`s, bound through the constructor, so config is immutable and typed (`Duration` parses `300ms`). `toKotlinDuration()` bridges `java.time.Duration` to `kotlin.time.Duration`, which you can also write as `10.milliseconds` (extension *properties* on `Int`).
+- **Tests**:
+  - Backtick names (`` fun `same seed gives the same battle`() ``) are legal identifiers in Kotlin.
+  - `kotlin.test`'s `assertIs<Knockout>(x)` *returns* `x` smart-cast to `Knockout`. That works through a compiler **contract**.
+  - `List(10) { ... }` builds a list from an index lambda, and `buildList { while (true) add(next() ?: break) }` shows `break` as an expression inside elvis.
+  - `runBlocking` bridges JUnit's blocking world into coroutines. Use it only at the top (tests, `main`), never inside suspending code.
+- **`build.gradle.kts`** is Kotlin too. `spotless { kotlin { ktlint() } }` works because of **lambdas with receivers**: inside `spotless { }`, `this` is the Spotless extension, so its methods are called bare. It's the same mechanism as `sequence { yield() }` and `buildList { add() }`, and it's how every Kotlin DSL (Ktor routing, kotlinx.html, Compose) is built. Kotlin has no macros. DSLs come from typed lambdas, so the IDE autocompletes them.
+- **The gate (`scripts/check.sh`)**: ktlint formatting, detekt (complexity, magic numbers, return count…), compiler warnings as errors, tests, and jscpd duplication. A detekt finding is a design hint more often than a nuisance.
+
+---
+
+## 12. What to try next
+
+1. **Fix the debt** in `docs/ROADMAP.md`: a battle whose worker dies stays `FIGHTING` forever. Add a `claimed_at` column and let `claimNext` also take `FIGHTING` rows older than a lease. A new Flyway migration `V2__...`, a test, and one SQL change.
+2. **Add an element** `EARTH` and watch every `when` over `Element` fail to compile until you handle it.
+3. **Add a third role**, `leaderboard`: a `@Profile("leaderboard")` module with its own controller that reads wins. Then deploy it with its own replica count.
+4. **Stream a live battle**: return `Flow<String>` from a controller as server-sent events while the worker fights.
+5. **Split into Gradle subprojects** (`:monsters`, `:battles`, `:app`) and switch the public/private split to Kotlin's `internal`.

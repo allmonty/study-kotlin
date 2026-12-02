@@ -33,7 +33,7 @@ See ADR 0001. Packages: `dev.study.arena.{monsters,battles}`, each with `interna
 - [x] 7. Module + hexagonal boundary tests — verify: ModularityTest, HexagonalTest
 - [x] 8. Postgres adapters + memory guard — verify: Testcontainers, 2 workers × 20 battles
 - [x] 9. Deploy roles (image + compose) — verify: `docker compose up` + curl
-- [ ] 10. walkthrough.md — verify: read-through
+- [x] 10. walkthrough.md — verify: read-through
 - [ ] 11. comparation.md — verify: read-through
 
 ## Test plan
