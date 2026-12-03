@@ -37,7 +37,7 @@ A suggested path for an experienced developer new to Kotlin, about 4 hours in to
 **Prerequisites:**
 - JDK 25. Pinned versions for [asdf](https://asdf-vm.com/) are in `.tool-versions`.
 - Docker, for the Postgres tests and compose.
-- Node, because `scripts/check.sh` runs `npx jscpd`.
+- Node, because `scripts/check.sh` runs the jscpd duplication check (installed once with `npm ci` from `package-lock.json`).
 
 The first build downloads a few hundred MB of dependencies. The first `bootBuildImage` also pulls the Paketo builder (about 1 GB), and it has been seen to fail once with "lifecycle status 62"; just run it again.
 

@@ -227,4 +227,8 @@ Append-only. Newest entry at the bottom. A few lines each, facts only.
 - Docker split roles from main: 2 api + 2 workers on Postgres; monster created on api-1 and read on api-2; worker-1 stopped mid-fight with 4 battles in flight; worker-2 finished all 12, none stuck.
 - Docs: every referenced file exists (except files exercises create); identifiers exist; fixed one stale snippet (`orElse(null)`), the level 7 path, and `git diff` → `git show` for viewing solutions.
 - CI: green on every branch and main up to bc9f170.
-- Open: pin jscpd in check.sh (an npm resolution blip failed one early CI run).
+- Open: none.
+
+## 2026-12-03 — pin jscpd
+- Done: `package.json` + `package-lock.json` pin jscpd 4.3.0 and its full dependency tree; check.sh runs `npm ci` when `node_modules` is missing, then the local binary. Cold run (no node_modules) green.
+- Decided: lockfile rather than `jscpd@4.3.0` alone; the earlier CI failure was a transitive @babel range, which a top-level pin wouldn't have fixed.

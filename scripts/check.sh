@@ -5,5 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 ./gradlew --quiet spotlessCheck detekt check
+# jscpd's whole dependency tree is pinned by package-lock.json; npm ci installs exactly that.
+[ -x node_modules/.bin/jscpd ] || npm ci --silent --no-audit --no-fund
 # import blocks are not real duplication
-npx --yes jscpd@4 --silent --threshold 3 --min-lines 8 --ignore-pattern "import .*" src
+node_modules/.bin/jscpd --silent --threshold 3 --min-lines 8 --ignore-pattern "import .*" src

@@ -1,0 +1,8 @@
+{
+  "name": "battle-arena-tooling",
+  "private": true,
+  "description": "Node tools used by scripts/check.sh. The lockfile pins the whole dependency tree.",
+  "devDependencies": {
+    "jscpd": "4.3.0"
+  }
+}
